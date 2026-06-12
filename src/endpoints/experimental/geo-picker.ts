@@ -1,35 +1,26 @@
 import type { EndpointDebugOptions } from "../../client/public-types";
 
 import { validateSchema } from "../../core/http/validate-schema";
-import {
-  geoPickerResponseSchema,
-  pickerRequestSchema,
-  type GeoPickerResponse,
-} from "../../schemas";
-import {
-  type EndpointContext,
-  type EndpointResultWithRaw,
-  withOptionalRaw,
-} from "../shared";
+import { geoPickerResponseSchema, pickerRequestSchema } from "../../schemas";
+import type { GeoPickerResponse } from "../../schemas";
+import { withOptionalRaw } from "../shared";
+import type { EndpointContext, EndpointResultWithRaw } from "../shared";
 
 export interface GeoPickerData {
   items: GeoPickerResponse;
 }
 
-export type GeoPickerResult = EndpointResultWithRaw<
-  GeoPickerData,
-  GeoPickerResponse
->;
+export type GeoPickerResult = EndpointResultWithRaw<GeoPickerData, GeoPickerResponse>;
 
 export const geoPickerEndpoint = async (
   ctx: EndpointContext,
   input?: unknown,
-  options?: EndpointDebugOptions
+  options?: EndpointDebugOptions,
 ): Promise<GeoPickerResult> => {
   const request = validateSchema({
+    data: input,
     endpoint: "experimental.geoPicker.request",
     schema: pickerRequestSchema,
-    data: input,
   });
 
   const responseJson = await ctx.requestJson({
@@ -42,14 +33,14 @@ export const geoPickerEndpoint = async (
   });
 
   const response = validateSchema({
+    data: responseJson,
     endpoint: "experimental.geoPicker.response",
     schema: geoPickerResponseSchema,
-    data: responseJson,
   });
 
   return withOptionalRaw({
-    options,
     data: { items: response },
+    options,
     raw: response,
   });
 };

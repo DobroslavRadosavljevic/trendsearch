@@ -1,9 +1,7 @@
 import { Data, Predicate } from "effect";
 
 /** Error emitted when a response is syntactically valid but missing expected data. */
-export class UnexpectedResponseError extends Data.TaggedError(
-  "UnexpectedResponseError"
-)<{
+export class UnexpectedResponseError extends Data.TaggedError("UnexpectedResponseError")<{
   /** Logical endpoint name that observed the unexpected shape. */
   readonly endpoint: string;
   /** Human-readable diagnostic message. */
@@ -16,7 +14,5 @@ export class UnexpectedResponseError extends Data.TaggedError(
 }
 
 /** Returns true when a value is a tagged unexpected-response error. */
-export const isUnexpectedResponseError = (
-  error: unknown
-): error is UnexpectedResponseError =>
+export const isUnexpectedResponseError = (error: unknown): error is UnexpectedResponseError =>
   Predicate.isTagged(error, "UnexpectedResponseError");

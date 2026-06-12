@@ -7,15 +7,10 @@ import {
   trendingNowItemSchema,
   trendingNowRequestSchema,
   trendingNowResponseSchema,
-  type ArticleKey,
-  type TrendingNowItem,
-  type TrendingNowResponse,
 } from "../../schemas";
-import {
-  type EndpointContext,
-  type EndpointResultWithRaw,
-  withOptionalRaw,
-} from "../shared";
+import type { ArticleKey, TrendingNowItem, TrendingNowResponse } from "../../schemas";
+import { withOptionalRaw } from "../shared";
+import type { EndpointContext, EndpointResultWithRaw } from "../shared";
 import { findDeepArrays } from "../utils";
 
 interface EndpointNames {
@@ -57,10 +52,7 @@ const toFiniteNumber = (value: unknown): number | unknown => {
   return Number.isFinite(parsed) ? parsed : value;
 };
 
-const normalizeTrendingRow = (
-  row: unknown[],
-  endpoint: string
-): TrendingNowItem => {
+const normalizeTrendingRow = (row: unknown[], endpoint: string): TrendingNowItem => {
   const activeTimestamp =
     Array.isArray(row[3]) && typeof row[3][0] === "number"
       ? row[3][0]
@@ -70,21 +62,19 @@ const normalizeTrendingRow = (
     ? row[9].filter((item): item is string => typeof item === "string")
     : [];
 
-  const articleKeys = Array.isArray(row[11])
-    ? row[11].filter(isArticleKey)
-    : [];
+  const articleKeys = Array.isArray(row[11]) ? row[11].filter(isArticleKey) : [];
 
   return validateSchema({
-    endpoint,
-    schema: trendingNowItemSchema,
     data: {
+      activeTime: new Date(activeTimestamp * 1000).toISOString(),
+      articleKeys,
       keyword: row[0],
+      relatedKeywords,
       traffic: toFiniteNumber(row[6] ?? 0),
       trafficGrowthRate: toFiniteNumber(row[8] ?? 0),
-      activeTime: new Date(activeTimestamp * 1000).toISOString(),
-      relatedKeywords,
-      articleKeys,
     },
+    endpoint,
+    schema: trendingNowItemSchema,
   });
 };
 
@@ -101,9 +91,9 @@ const runTrendingNowEndpoint = async (args: {
   names: EndpointNames;
 }): Promise<TrendingNowResult> => {
   const request = validateSchema({
+    data: args.input,
     endpoint: args.names.request,
     schema: trendingNowRequestSchema,
-    data: args.input,
   });
 
   const serializedPayload = JSON.stringify([
@@ -116,18 +106,16 @@ const runTrendingNowEndpoint = async (args: {
     1,
   ]);
 
-  const fReq = JSON.stringify([
-    [["i0OFE", serializedPayload, null, "generic"]],
-  ]);
+  const fReq = JSON.stringify([[["i0OFE", serializedPayload, null, "generic"]]]);
 
   const responseText = await args.ctx.requestText({
+    body: new URLSearchParams({ "f.req": fReq }).toString(),
     endpoint: args.names.transport,
-    path: "/_/TrendsUi/data/batchexecute",
-    method: "POST",
     headers: {
       "content-type": "application/x-www-form-urlencoded;charset=UTF-8",
     },
-    body: new URLSearchParams({ "f.req": fReq }).toString(),
+    method: "POST",
+    path: "/_/TrendsUi/data/batchexecute",
   });
 
   const payload = extractBatchexecutePayload({
@@ -148,34 +136,32 @@ const runTrendingNowEndpoint = async (args: {
     });
   }
 
-  const normalized = rows.map((row) =>
-    normalizeTrendingRow(row, `${args.names.response}.item`)
-  );
+  const normalized = rows.map((row) => normalizeTrendingRow(row, `${args.names.response}.item`));
   const parsed = validateSchema({
+    data: normalized,
     endpoint: args.names.response,
     schema: trendingNowResponseSchema,
-    data: normalized,
   });
 
   return withOptionalRaw({
-    options: args.options,
     data: {
       items: parsed,
     },
+    options: args.options,
     raw: payload,
   });
 };
 
-export const trendingNowEndpoint = async (
+export const trendingNowEndpoint = (
   ctx: EndpointContext,
   input: unknown,
-  options?: EndpointDebugOptions
+  options?: EndpointDebugOptions,
 ): Promise<TrendingNowResult> =>
-  runTrendingNowEndpoint({ ctx, input, options, names: stableNames });
+  runTrendingNowEndpoint({ ctx, input, names: stableNames, options });
 
-export const experimentalTrendingNowEndpoint = async (
+export const experimentalTrendingNowEndpoint = (
   ctx: EndpointContext,
   input: unknown,
-  options?: EndpointDebugOptions
+  options?: EndpointDebugOptions,
 ): Promise<TrendingNowResult> =>
-  runTrendingNowEndpoint({ ctx, input, options, names: experimentalNames });
+  runTrendingNowEndpoint({ ctx, input, names: experimentalNames, options });

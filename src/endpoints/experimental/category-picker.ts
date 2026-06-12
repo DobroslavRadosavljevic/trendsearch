@@ -1,16 +1,10 @@
 import type { EndpointDebugOptions } from "../../client/public-types";
 
 import { validateSchema } from "../../core/http/validate-schema";
-import {
-  categoryPickerResponseSchema,
-  pickerRequestSchema,
-  type CategoryPickerResponse,
-} from "../../schemas";
-import {
-  type EndpointContext,
-  type EndpointResultWithRaw,
-  withOptionalRaw,
-} from "../shared";
+import { categoryPickerResponseSchema, pickerRequestSchema } from "../../schemas";
+import type { CategoryPickerResponse } from "../../schemas";
+import { withOptionalRaw } from "../shared";
+import type { EndpointContext, EndpointResultWithRaw } from "../shared";
 
 export interface CategoryPickerData {
   items: CategoryPickerResponse;
@@ -24,12 +18,12 @@ export type CategoryPickerResult = EndpointResultWithRaw<
 export const categoryPickerEndpoint = async (
   ctx: EndpointContext,
   input?: unknown,
-  options?: EndpointDebugOptions
+  options?: EndpointDebugOptions,
 ): Promise<CategoryPickerResult> => {
   const request = validateSchema({
+    data: input,
     endpoint: "experimental.categoryPicker.request",
     schema: pickerRequestSchema,
-    data: input,
   });
 
   const responseJson = await ctx.requestJson({
@@ -42,14 +36,14 @@ export const categoryPickerEndpoint = async (
   });
 
   const response = validateSchema({
+    data: responseJson,
     endpoint: "experimental.categoryPicker.response",
     schema: categoryPickerResponseSchema,
-    data: responseJson,
   });
 
   return withOptionalRaw({
-    options,
     data: { items: response },
+    options,
     raw: response,
   });
 };

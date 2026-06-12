@@ -7,13 +7,10 @@ import {
   trendingArticleItemSchema,
   trendingArticlesRequestSchema,
   trendingArticlesResponseSchema,
-  type TrendingArticleItem,
 } from "../../schemas";
-import {
-  type EndpointContext,
-  type EndpointResultWithRaw,
-  withOptionalRaw,
-} from "../shared";
+import type { TrendingArticleItem } from "../../schemas";
+import { withOptionalRaw } from "../shared";
+import type { EndpointContext, EndpointResultWithRaw } from "../shared";
 import { findDeepArrays } from "../utils";
 
 interface EndpointNames {
@@ -43,30 +40,24 @@ const isArticleRow = (value: unknown): value is unknown[] =>
 const isArticleRows = (value: unknown[]): value is unknown[][] =>
   value.length > 0 && value.every((item) => isArticleRow(item));
 
-const normalizeArticleRow = (
-  row: unknown[],
-  endpoint: string
-): TrendingArticleItem =>
+const normalizeArticleRow = (row: unknown[], endpoint: string): TrendingArticleItem =>
   validateSchema({
-    endpoint,
-    schema: trendingArticleItemSchema,
     data: {
+      image: row[4],
+      pressDate: row[3],
+      source: row[2],
       title: row[0],
       url: row[1],
-      source: row[2],
-      pressDate: row[3],
-      image: row[4],
     },
+    endpoint,
+    schema: trendingArticleItemSchema,
   });
 
 export interface TrendingArticlesData {
   articles: readonly TrendingArticleItem[];
 }
 
-export type TrendingArticlesResult = EndpointResultWithRaw<
-  TrendingArticlesData,
-  unknown
->;
+export type TrendingArticlesResult = EndpointResultWithRaw<TrendingArticlesData, unknown>;
 
 const runTrendingArticlesEndpoint = async (args: {
   ctx: EndpointContext;
@@ -75,28 +66,23 @@ const runTrendingArticlesEndpoint = async (args: {
   names: EndpointNames;
 }): Promise<TrendingArticlesResult> => {
   const request = validateSchema({
+    data: args.input,
     endpoint: args.names.request,
     schema: trendingArticlesRequestSchema,
-    data: args.input,
   });
 
-  const serializedPayload = JSON.stringify([
-    request.articleKeys,
-    request.articleCount,
-  ]);
+  const serializedPayload = JSON.stringify([request.articleKeys, request.articleCount]);
 
-  const fReq = JSON.stringify([
-    [["w4opAf", serializedPayload, null, "generic"]],
-  ]);
+  const fReq = JSON.stringify([[["w4opAf", serializedPayload, null, "generic"]]]);
 
   const responseText = await args.ctx.requestText({
+    body: new URLSearchParams({ "f.req": fReq }).toString(),
     endpoint: args.names.transport,
-    path: "/_/TrendsUi/data/batchexecute",
-    method: "POST",
     headers: {
       "content-type": "application/x-www-form-urlencoded;charset=UTF-8",
     },
-    body: new URLSearchParams({ "f.req": fReq }).toString(),
+    method: "POST",
+    path: "/_/TrendsUi/data/batchexecute",
   });
 
   const payload = extractBatchexecutePayload({
@@ -106,9 +92,7 @@ const runTrendingArticlesEndpoint = async (args: {
   });
 
   const arrays = findDeepArrays(payload);
-  const [rows] = arrays
-    .filter(isArticleRows)
-    .toSorted((left, right) => right.length - left.length);
+  const [rows] = arrays.filter(isArticleRows).toSorted((left, right) => right.length - left.length);
 
   if (!rows) {
     throw new UnexpectedResponseError({
@@ -117,39 +101,37 @@ const runTrendingArticlesEndpoint = async (args: {
     });
   }
 
-  const normalized = rows.map((row) =>
-    normalizeArticleRow(row, `${args.names.response}.item`)
-  );
+  const normalized = rows.map((row) => normalizeArticleRow(row, `${args.names.response}.item`));
   const parsed = validateSchema({
+    data: normalized,
     endpoint: args.names.response,
     schema: trendingArticlesResponseSchema,
-    data: normalized,
   });
 
   return withOptionalRaw({
-    options: args.options,
     data: {
       articles: parsed,
     },
+    options: args.options,
     raw: payload,
   });
 };
 
-export const trendingArticlesEndpoint = async (
+export const trendingArticlesEndpoint = (
   ctx: EndpointContext,
   input: unknown,
-  options?: EndpointDebugOptions
+  options?: EndpointDebugOptions,
 ): Promise<TrendingArticlesResult> =>
-  runTrendingArticlesEndpoint({ ctx, input, options, names: stableNames });
+  runTrendingArticlesEndpoint({ ctx, input, names: stableNames, options });
 
-export const experimentalTrendingArticlesEndpoint = async (
+export const experimentalTrendingArticlesEndpoint = (
   ctx: EndpointContext,
   input: unknown,
-  options?: EndpointDebugOptions
+  options?: EndpointDebugOptions,
 ): Promise<TrendingArticlesResult> =>
   runTrendingArticlesEndpoint({
     ctx,
     input,
-    options,
     names: experimentalNames,
+    options,
   });

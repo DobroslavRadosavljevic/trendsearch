@@ -6,9 +6,7 @@ import { globalFlagConfig } from "./flags";
 export const makeRootCommand = () =>
   EffectCommand.make("trendsearch").pipe(
     EffectCommand.withSharedFlags(globalFlagConfig),
-    EffectCommand.withDescription(
-      "Google Trends SDK CLI for stable + experimental endpoints."
-    )
+    EffectCommand.withDescription("Google Trends SDK CLI for stable + experimental endpoints."),
   );
 
 export type RootCommand = ReturnType<typeof makeRootCommand>;

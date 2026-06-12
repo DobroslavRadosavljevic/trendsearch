@@ -1,32 +1,19 @@
 import { Schema, SchemaIssue } from "effect";
 import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
+import { text as readStreamText } from "node:stream/consumers";
 
 import type { EndpointCommandDefinition } from "../commands";
 
 import { CliUsageError } from "../errors";
 
-const readStdin = async (stdin: NodeJS.ReadableStream): Promise<string> =>
-  new Promise((resolve, reject) => {
-    const chunks: string[] = [];
+const readStdin = (stdin: NodeJS.ReadableStream): Promise<string> => {
+  if ("setEncoding" in stdin && typeof stdin.setEncoding === "function") {
+    stdin.setEncoding("utf-8");
+  }
 
-    // Read UTF-8 command input from stdin only when requested with --input -
-    if ("setEncoding" in stdin && typeof stdin.setEncoding === "function") {
-      stdin.setEncoding("utf8");
-    }
-
-    stdin.on("data", (chunk: Buffer | string) => {
-      chunks.push(typeof chunk === "string" ? chunk : chunk.toString("utf8"));
-    });
-
-    stdin.on("error", (error: unknown) => {
-      reject(error);
-    });
-
-    stdin.on("end", () => {
-      resolve(chunks.join(""));
-    });
-  });
+  return readStreamText(stdin);
+};
 
 /** Parses a JSON CLI payload into unknown data. */
 export const parseJsonInput = (text: string): unknown => {
@@ -34,8 +21,8 @@ export const parseJsonInput = (text: string): unknown => {
     return JSON.parse(text);
   } catch {
     throw new CliUsageError({
-      message: "Invalid JSON input payload.",
       details: { input: text },
+      message: "Invalid JSON input payload.",
     });
   }
 };
@@ -51,7 +38,7 @@ export const loadInputPayload = async (args: {
   }
 
   if (existsSync(args.input)) {
-    const value = await readFile(args.input, "utf8");
+    const value = await readFile(args.input, "utf-8");
     return parseJsonInput(value);
   }
 
@@ -117,11 +104,11 @@ export const parseRequestWithSchema = (args: {
   } catch (error) {
     if (Schema.isSchemaError(error)) {
       throw new CliUsageError({
-        message: "Request validation failed.",
         details: {
           endpoint: args.definition.path.join(" "),
           issues: toValidationIssues(error),
         },
+        message: "Request validation failed.",
       });
     }
 

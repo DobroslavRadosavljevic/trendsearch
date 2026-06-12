@@ -2,11 +2,13 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
 import { Cause, Console, Effect, Layer, Stdio } from "effect";
 import { CliOutput, Command as EffectCommand } from "effect/unstable/cli";
 
-import { createProgram, type CreateProgramOptions } from "./app";
+import { createProgram } from "./app";
+import type { CreateProgramOptions } from "./app";
 import { createCliConfigStore } from "./config";
 import { EXIT_CODES, normalizeCliError } from "./errors";
 import { isCliExitSignal } from "./exit";
-import { type CliIo, writeErrorEnvelope } from "./output";
+import { writeErrorEnvelope } from "./output";
+import type { CliIo } from "./output";
 
 /** Options accepted by the programmatic CLI runner. */
 export interface RunCliOptions {
@@ -25,8 +27,8 @@ export interface RunCliOptions {
 }
 
 const defaultIo: CliIo = {
-  stdout: process.stdout,
   stderr: process.stderr,
+  stdout: process.stdout,
 };
 
 const toDefaultOutputMode = (io: CliIo): "pretty" | "json" | "jsonl" =>
@@ -34,14 +36,14 @@ const toDefaultOutputMode = (io: CliIo): "pretty" | "json" | "jsonl" =>
 
 const makeConsole = (io: CliIo): Console.Console => ({
   ...console,
-  log: (...args) => {
-    io.stdout.write(`${args.map(String).join(" ")}\n`);
+  error: (...args) => {
+    io.stderr.write(`${args.map(String).join(" ")}\n`);
   },
   info: (...args) => {
     io.stdout.write(`${args.map(String).join(" ")}\n`);
   },
-  error: (...args) => {
-    io.stderr.write(`${args.map(String).join(" ")}\n`);
+  log: (...args) => {
+    io.stdout.write(`${args.map(String).join(" ")}\n`);
   },
   warn: (...args) => {
     io.stderr.write(`${args.map(String).join(" ")}\n`);
@@ -56,7 +58,7 @@ const makeCliLayer = (args: {
     NodeServices.layer,
     CliOutput.layer(CliOutput.defaultFormatter({ colors: false })),
     Layer.succeed(Console.Console, makeConsole(args.io)),
-    Stdio.layerTest({ args: Effect.succeed(args.argv) })
+    Stdio.layerTest({ args: Effect.succeed(args.argv) }),
   );
 
 /** Runs the `trendsearch` CLI and resolves with the process exit code. */
@@ -71,11 +73,11 @@ export const runCli = async (options: RunCliOptions = {}): Promise<number> => {
     });
 
   const program = createProgram({
-    io,
-    env,
     configStore,
-    stdin: options.stdin ?? process.stdin,
     createClient: options.createClient,
+    env,
+    io,
+    stdin: options.stdin ?? process.stdin,
   });
 
   const argv = (options.argv ?? process.argv).slice(2);
@@ -84,7 +86,7 @@ export const runCli = async (options: RunCliOptions = {}): Promise<number> => {
   });
 
   const exit = await Effect.runPromiseExit(
-    runProgram.pipe(Effect.provide(makeCliLayer({ argv, io })))
+    runProgram.pipe(Effect.provide(makeCliLayer({ argv, io }))),
   );
 
   if (exit._tag === "Success") {
@@ -99,9 +101,9 @@ export const runCli = async (options: RunCliOptions = {}): Promise<number> => {
 
   const normalized = normalizeCliError(error);
   writeErrorEnvelope({
+    error: normalized,
     io,
     mode: toDefaultOutputMode(io),
-    error: normalized,
   });
   return normalized.exitCode;
 };

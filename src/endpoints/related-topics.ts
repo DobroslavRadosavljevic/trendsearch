@@ -1,18 +1,10 @@
 import type { EndpointDebugOptions } from "../client/public-types";
 
 import { validateSchema } from "../core/http/validate-schema";
-import {
-  relatedTopicsRequestSchema,
-  relatedTopicsResponseSchema,
-  type RelatedTopicItem,
-  type RelatedTopicsResponse,
-} from "../schemas";
-import {
-  type EndpointContext,
-  type EndpointResultWithRaw,
-  resolveCommon,
-  withOptionalRaw,
-} from "./shared";
+import { relatedTopicsRequestSchema, relatedTopicsResponseSchema } from "../schemas";
+import type { RelatedTopicItem, RelatedTopicsResponse } from "../schemas";
+import { resolveCommon, withOptionalRaw } from "./shared";
+import type { EndpointContext, EndpointResultWithRaw } from "./shared";
 import { fetchExploreWidget } from "./widget";
 
 export interface RelatedTopicsData {
@@ -20,20 +12,17 @@ export interface RelatedTopicsData {
   rising: readonly RelatedTopicItem[];
 }
 
-export type RelatedTopicsResult = EndpointResultWithRaw<
-  RelatedTopicsData,
-  RelatedTopicsResponse
->;
+export type RelatedTopicsResult = EndpointResultWithRaw<RelatedTopicsData, RelatedTopicsResponse>;
 
 export const relatedTopicsEndpoint = async (
   ctx: EndpointContext,
   input: unknown,
-  options?: EndpointDebugOptions
+  options?: EndpointDebugOptions,
 ): Promise<RelatedTopicsResult> => {
   const request = validateSchema({
+    data: input,
     endpoint: "relatedTopics.request",
     schema: relatedTopicsRequestSchema,
-    data: input,
   });
 
   const common = resolveCommon(ctx, request);
@@ -49,25 +38,25 @@ export const relatedTopicsEndpoint = async (
     path: "/trends/api/widgetdata/relatedsearches",
     query: {
       hl: common.hl,
-      tz: common.tz,
       req: JSON.stringify(widget.request),
       token: widget.token,
+      tz: common.tz,
     },
     stripGooglePrefix: true,
   });
 
   const response = validateSchema({
+    data: responseJson,
     endpoint: "relatedTopics.response",
     schema: relatedTopicsResponseSchema,
-    data: responseJson,
   });
 
   return withOptionalRaw({
-    options,
     data: {
-      top: response.default.rankedList[0]?.rankedKeyword ?? [],
       rising: response.default.rankedList[1]?.rankedKeyword ?? [],
+      top: response.default.rankedList[0]?.rankedKeyword ?? [],
     },
+    options,
     raw: response,
   });
 };

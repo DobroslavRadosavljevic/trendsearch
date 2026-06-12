@@ -15,176 +15,165 @@ import {
 /** Stable endpoint commands exposed at the CLI root. */
 export const stableCommands: EndpointCommandDefinition[] = [
   {
-    id: "autocomplete",
-    path: ["autocomplete"],
-    summary: "Autocomplete topics by keyword.",
-    requestSchema: schemas.autocompleteRequestSchema,
-    options: [],
-    args: [{ label: "[keyword]", description: "Keyword to autocomplete." }],
+    args: [{ description: "Keyword to autocomplete.", label: "[keyword]" }],
     buildRequest: (ctx) => ({
       keyword: readString(ctx.positionals[0]),
     }),
+    id: "autocomplete",
     invoke: (client, request, debug) =>
       client.autocomplete(
         asRequest<Parameters<TrendSearchClient["autocomplete"]>[0]>(request),
-        debug
+        debug,
       ),
+    options: [],
+    path: ["autocomplete"],
+    requestSchema: schemas.autocompleteRequestSchema,
+    summary: "Autocomplete topics by keyword.",
   },
   {
+    args: [{ description: "Keyword list.", label: "[keywords...]" }],
+    buildRequest: buildExploreLikeRequest,
     id: "explore",
-    path: ["explore"],
-    summary: "Fetch explore widgets.",
-    requestSchema: schemas.exploreRequestSchema,
-    options: exploreLikeOptions,
-    args: [{ label: "[keywords...]", description: "Keyword list." }],
-    buildRequest: buildExploreLikeRequest,
     invoke: (client, request, debug) =>
-      client.explore(
-        asRequest<Parameters<TrendSearchClient["explore"]>[0]>(request),
-        debug
-      ),
+      client.explore(asRequest<Parameters<TrendSearchClient["explore"]>[0]>(request), debug),
+    options: exploreLikeOptions,
+    path: ["explore"],
+    requestSchema: schemas.exploreRequestSchema,
+    summary: "Fetch explore widgets.",
   },
   {
-    id: "interestOverTime",
-    path: ["interest-over-time"],
-    summary: "Fetch interest over time.",
-    requestSchema: schemas.interestOverTimeRequestSchema,
-    options: exploreLikeOptions,
-    args: [{ label: "[keywords...]", description: "Keyword list." }],
+    args: [{ description: "Keyword list.", label: "[keywords...]" }],
     buildRequest: buildExploreLikeRequest,
+    id: "interestOverTime",
     invoke: (client, request, debug) =>
       client.interestOverTime(
-        asRequest<Parameters<TrendSearchClient["interestOverTime"]>[0]>(
-          request
-        ),
-        debug
+        asRequest<Parameters<TrendSearchClient["interestOverTime"]>[0]>(request),
+        debug,
       ),
+    options: exploreLikeOptions,
+    path: ["interest-over-time"],
+    requestSchema: schemas.interestOverTimeRequestSchema,
+    summary: "Fetch interest over time.",
   },
   {
-    id: "interestByRegion",
-    path: ["interest-by-region"],
-    summary: "Fetch interest by region.",
-    requestSchema: schemas.interestByRegionRequestSchema,
-    options: [
-      ...exploreLikeOptions,
-      {
-        key: "resolution",
-        flags: "--resolution <resolution>",
-        description: "Geo resolution (COUNTRY, REGION, CITY, DMA).",
-        type: "string",
-        choices: ["COUNTRY", "REGION", "CITY", "DMA"],
-      },
-    ],
-    args: [{ label: "[keywords...]", description: "Keyword list." }],
+    args: [{ description: "Keyword list.", label: "[keywords...]" }],
     buildRequest: (ctx) => ({
       ...(buildExploreLikeRequest(ctx) as Record<string, unknown>),
       resolution: readString(ctx.options.resolution),
     }),
+    id: "interestByRegion",
     invoke: (client, request, debug) =>
       client.interestByRegion(
-        asRequest<Parameters<TrendSearchClient["interestByRegion"]>[0]>(
-          request
-        ),
-        debug
+        asRequest<Parameters<TrendSearchClient["interestByRegion"]>[0]>(request),
+        debug,
       ),
+    options: [
+      ...exploreLikeOptions,
+      {
+        choices: ["COUNTRY", "REGION", "CITY", "DMA"],
+        description: "Geo resolution (COUNTRY, REGION, CITY, DMA).",
+        flags: "--resolution <resolution>",
+        key: "resolution",
+        type: "string",
+      },
+    ],
+    path: ["interest-by-region"],
+    requestSchema: schemas.interestByRegionRequestSchema,
+    summary: "Fetch interest by region.",
   },
   {
-    id: "relatedQueries",
-    path: ["related-queries"],
-    summary: "Fetch related queries.",
-    requestSchema: schemas.relatedQueriesRequestSchema,
-    options: exploreLikeOptions,
-    args: [{ label: "[keywords...]", description: "Keyword list." }],
+    args: [{ description: "Keyword list.", label: "[keywords...]" }],
     buildRequest: buildExploreLikeRequest,
+    id: "relatedQueries",
     invoke: (client, request, debug) =>
       client.relatedQueries(
         asRequest<Parameters<TrendSearchClient["relatedQueries"]>[0]>(request),
-        debug
+        debug,
       ),
+    options: exploreLikeOptions,
+    path: ["related-queries"],
+    requestSchema: schemas.relatedQueriesRequestSchema,
+    summary: "Fetch related queries.",
   },
   {
-    id: "relatedTopics",
-    path: ["related-topics"],
-    summary: "Fetch related topics.",
-    requestSchema: schemas.relatedTopicsRequestSchema,
-    options: exploreLikeOptions,
-    args: [{ label: "[keywords...]", description: "Keyword list." }],
+    args: [{ description: "Keyword list.", label: "[keywords...]" }],
     buildRequest: buildExploreLikeRequest,
+    id: "relatedTopics",
     invoke: (client, request, debug) =>
       client.relatedTopics(
         asRequest<Parameters<TrendSearchClient["relatedTopics"]>[0]>(request),
-        debug
+        debug,
       ),
+    options: exploreLikeOptions,
+    path: ["related-topics"],
+    requestSchema: schemas.relatedTopicsRequestSchema,
+    summary: "Fetch related topics.",
   },
   {
-    id: "trendingNow",
-    path: ["trending-now"],
-    summary: "Fetch trending now topics.",
-    requestSchema: schemas.trendingNowRequestSchema,
-    options: [
-      {
-        key: "geo",
-        flags: "--geo <geo>",
-        description: "Geo code.",
-        type: "string",
-      },
-      {
-        key: "language",
-        flags: "--language <language>",
-        description: "Language code.",
-        type: "string",
-      },
-      {
-        key: "hours",
-        flags: "--hours <hours>",
-        description: "Window in hours.",
-        type: "number",
-      },
-    ],
     args: [],
     buildRequest: (ctx) => ({
       geo: readString(ctx.options.geo),
-      language: readString(ctx.options.language),
       hours: readNumber(ctx.options.hours),
+      language: readString(ctx.options.language),
     }),
+    id: "trendingNow",
     invoke: (client, request, debug) =>
       client.trendingNow(
         asRequest<Parameters<TrendSearchClient["trendingNow"]>[0]>(request),
-        debug
+        debug,
       ),
-  },
-  {
-    id: "trendingArticles",
-    path: ["trending-articles"],
-    summary: "Fetch trending articles from article keys.",
-    requestSchema: schemas.trendingArticlesRequestSchema,
     options: [
       {
-        key: "articleKey",
-        flags: "--article-key <key>",
-        description: "Article key tuple.",
-        type: "string-array-raw",
+        description: "Geo code.",
+        flags: "--geo <geo>",
+        key: "geo",
+        type: "string",
       },
       {
-        key: "articleCount",
-        flags: "--article-count <count>",
-        description: "Maximum article count.",
+        description: "Language code.",
+        flags: "--language <language>",
+        key: "language",
+        type: "string",
+      },
+      {
+        description: "Window in hours.",
+        flags: "--hours <hours>",
+        key: "hours",
         type: "number",
       },
     ],
+    path: ["trending-now"],
+    requestSchema: schemas.trendingNowRequestSchema,
+    summary: "Fetch trending now topics.",
+  },
+  {
     args: [],
     buildRequest: (ctx) => ({
-      articleKeys: toRawStringArray(ctx.options.articleKey).map(
-        parseArticleKey
-      ),
       articleCount: readNumber(ctx.options.articleCount),
+      articleKeys: toRawStringArray(ctx.options.articleKey).map(parseArticleKey),
     }),
+    id: "trendingArticles",
     invoke: (client, request, debug) =>
       client.trendingArticles(
-        asRequest<Parameters<TrendSearchClient["trendingArticles"]>[0]>(
-          request
-        ),
-        debug
+        asRequest<Parameters<TrendSearchClient["trendingArticles"]>[0]>(request),
+        debug,
       ),
+    options: [
+      {
+        description: "Article key tuple.",
+        flags: "--article-key <key>",
+        key: "articleKey",
+        type: "string-array-raw",
+      },
+      {
+        description: "Maximum article count.",
+        flags: "--article-count <count>",
+        key: "articleCount",
+        type: "number",
+      },
+    ],
+    path: ["trending-articles"],
+    requestSchema: schemas.trendingArticlesRequestSchema,
+    summary: "Fetch trending articles from article keys.",
   },
 ];

@@ -84,7 +84,7 @@ const client = createClient({
 ```ts
 const result = await relatedQueries(
   { keywords: ["typescript"], geo: "US" },
-  { debugRawResponse: true }
+  { debugRawResponse: true },
 );
 
 console.log(result.raw);
@@ -93,11 +93,7 @@ console.log(result.raw);
 ## Error Handling
 
 ```ts
-import {
-  RateLimitError,
-  SchemaValidationError,
-  UnexpectedResponseError,
-} from "trendsearch";
+import { RateLimitError, SchemaValidationError, UnexpectedResponseError } from "trendsearch";
 
 try {
   await interestOverTime({ keywords: ["typescript"] });

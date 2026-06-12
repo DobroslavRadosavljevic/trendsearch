@@ -9,7 +9,14 @@ describe("runWithRetry", () => {
     Effect.gen(function* testEffect() {
       let calls = 0;
       const result = yield* runWithRetryEffect({
+        policy: {
+          baseDelayMs: 1,
+          maxDelayMs: 4,
+          maxRetries: 3,
+        },
+        shouldRetry: () => ({ retryable: true }),
         task: Effect.try({
+          catch: (error) => error,
           try: () => {
             calls += 1;
             if (calls === 1) {
@@ -17,19 +24,12 @@ describe("runWithRetry", () => {
             }
             return "ok";
           },
-          catch: (error) => error,
         }),
-        policy: {
-          maxRetries: 3,
-          baseDelayMs: 1,
-          maxDelayMs: 4,
-        },
-        shouldRetry: () => ({ retryable: true }),
       });
 
       expect(result).toBe("ok");
       expect(calls).toBe(2);
-    })
+    }),
   );
 
   it.live("does not retry non-retryable errors", () =>
@@ -37,26 +37,26 @@ describe("runWithRetry", () => {
       let calls = 0;
       const error = yield* Effect.flip(
         runWithRetryEffect({
+          policy: {
+            baseDelayMs: 1,
+            maxDelayMs: 4,
+            maxRetries: 3,
+          },
+          shouldRetry: () => ({ retryable: false }),
           task: Effect.try({
+            catch: (cause) => cause,
             try: () => {
               calls += 1;
               throw new Error("stop");
             },
-            catch: (error) => error,
           }),
-          policy: {
-            maxRetries: 3,
-            baseDelayMs: 1,
-            maxDelayMs: 4,
-          },
-          shouldRetry: () => ({ retryable: false }),
-        })
+        }),
       );
 
       expect(error).toBeInstanceOf(Error);
       expect((error as Error).message).toBe("stop");
       expect(calls).toBe(1);
-    })
+    }),
   );
 
   it.live("surfaces the original error when retries are exhausted", () =>
@@ -65,32 +65,39 @@ describe("runWithRetry", () => {
       let calls = 0;
       const error = yield* Effect.flip(
         runWithRetryEffect({
+          policy: {
+            baseDelayMs: 1,
+            maxDelayMs: 4,
+            maxRetries: 2,
+          },
+          shouldRetry: () => ({ retryable: true }),
           task: Effect.try({
+            catch: (cause) => cause,
             try: () => {
               calls += 1;
               throw terminal;
             },
-            catch: (error) => error,
           }),
-          policy: {
-            maxRetries: 2,
-            baseDelayMs: 1,
-            maxDelayMs: 4,
-          },
-          shouldRetry: () => ({ retryable: true }),
-        })
+        }),
       );
 
       expect(error).toBe(terminal);
       expect(calls).toBe(3);
-    })
+    }),
   );
 
   it.live("uses Retry-After when it is larger than exponential backoff", () =>
     Effect.gen(function* testEffect() {
       let calls = 0;
       const result = yield* runWithRetryEffect({
+        policy: {
+          baseDelayMs: 1,
+          maxDelayMs: 1,
+          maxRetries: 1,
+        },
+        shouldRetry: () => ({ retryable: true }),
         task: Effect.try({
+          catch: (error) => error,
           try: () => {
             calls += 1;
             if (calls === 1) {
@@ -103,18 +110,11 @@ describe("runWithRetry", () => {
             }
             return "ok";
           },
-          catch: (error) => error,
         }),
-        policy: {
-          maxRetries: 1,
-          baseDelayMs: 1,
-          maxDelayMs: 1,
-        },
-        shouldRetry: () => ({ retryable: true }),
       });
 
       expect(result).toBe("ok");
       expect(calls).toBe(2);
-    })
+    }),
   );
 });

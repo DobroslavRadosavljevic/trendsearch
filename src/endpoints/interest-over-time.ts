@@ -1,18 +1,10 @@
 import type { EndpointDebugOptions } from "../client/public-types";
 
 import { validateSchema } from "../core/http/validate-schema";
-import {
-  interestOverTimeRequestSchema,
-  interestOverTimeResponseSchema,
-  type InterestOverTimePoint,
-  type InterestOverTimeResponse,
-} from "../schemas";
-import {
-  type EndpointContext,
-  type EndpointResultWithRaw,
-  resolveCommon,
-  withOptionalRaw,
-} from "./shared";
+import { interestOverTimeRequestSchema, interestOverTimeResponseSchema } from "../schemas";
+import type { InterestOverTimePoint, InterestOverTimeResponse } from "../schemas";
+import { resolveCommon, withOptionalRaw } from "./shared";
+import type { EndpointContext, EndpointResultWithRaw } from "./shared";
 import { fetchExploreWidget } from "./widget";
 
 export interface InterestOverTimeData {
@@ -27,12 +19,12 @@ export type InterestOverTimeResult = EndpointResultWithRaw<
 export const interestOverTimeEndpoint = async (
   ctx: EndpointContext,
   input: unknown,
-  options?: EndpointDebugOptions
+  options?: EndpointDebugOptions,
 ): Promise<InterestOverTimeResult> => {
   const request = validateSchema({
+    data: input,
     endpoint: "interestOverTime.request",
     schema: interestOverTimeRequestSchema,
-    data: input,
   });
 
   const common = resolveCommon(ctx, request);
@@ -48,24 +40,24 @@ export const interestOverTimeEndpoint = async (
     path: "/trends/api/widgetdata/multiline",
     query: {
       hl: common.hl,
-      tz: common.tz,
       req: JSON.stringify(widget.request),
       token: widget.token,
+      tz: common.tz,
     },
     stripGooglePrefix: true,
   });
 
   const response = validateSchema({
+    data: responseJson,
     endpoint: "interestOverTime.response",
     schema: interestOverTimeResponseSchema,
-    data: responseJson,
   });
 
   return withOptionalRaw({
-    options,
     data: {
       timeline: response.default.timelineData,
     },
+    options,
     raw: response,
   });
 };

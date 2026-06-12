@@ -4,19 +4,14 @@ import { validateSchema } from "../../core/http/validate-schema";
 import {
   interestOverTimeMultirangeRequestSchema,
   interestOverTimeMultirangeResponseSchema,
-  type InterestOverTimeMultirangePoint,
-  type InterestOverTimeMultirangeResponse,
 } from "../../schemas";
-import {
-  type EndpointContext,
-  type EndpointResultWithRaw,
-  resolveCommon,
-  withOptionalRaw,
-} from "../shared";
-import {
-  buildMultirangeExplorePayload,
-  fetchRawExploreWidget,
-} from "../widget";
+import type {
+  InterestOverTimeMultirangePoint,
+  InterestOverTimeMultirangeResponse,
+} from "../../schemas";
+import { resolveCommon, withOptionalRaw } from "../shared";
+import type { EndpointContext, EndpointResultWithRaw } from "../shared";
+import { buildMultirangeExplorePayload, fetchRawExploreWidget } from "../widget";
 
 export interface InterestOverTimeMultirangeData {
   timeline: readonly InterestOverTimeMultirangePoint[];
@@ -30,25 +25,24 @@ export type InterestOverTimeMultirangeResult = EndpointResultWithRaw<
 export const interestOverTimeMultirangeEndpoint = async (
   ctx: EndpointContext,
   input: unknown,
-  options?: EndpointDebugOptions
+  options?: EndpointDebugOptions,
 ): Promise<InterestOverTimeMultirangeResult> => {
   const request = validateSchema({
+    data: input,
     endpoint: "experimental.interestOverTimeMultirange.request",
     schema: interestOverTimeMultirangeRequestSchema,
-    data: input,
   });
 
   const common = resolveCommon(ctx, request);
   const widget = await fetchRawExploreWidget({
     ctx,
     endpoint: "experimental.interestOverTimeMultirange.explore",
-    responseEndpoint:
-      "experimental.interestOverTimeMultirange.explore.response",
-    request,
     payload: buildMultirangeExplorePayload({
       endpoint: "experimental.interestOverTimeMultirange.request",
       request,
     }),
+    request,
+    responseEndpoint: "experimental.interestOverTimeMultirange.explore.response",
     widgetId: "TIMESERIES",
   });
 
@@ -57,24 +51,24 @@ export const interestOverTimeMultirangeEndpoint = async (
     path: "/trends/api/widgetdata/multirange",
     query: {
       hl: common.hl,
-      tz: common.tz,
       req: JSON.stringify(widget.request),
       token: widget.token,
+      tz: common.tz,
     },
     stripGooglePrefix: true,
   });
 
   const response = validateSchema({
+    data: responseJson,
     endpoint: "experimental.interestOverTimeMultirange.response",
     schema: interestOverTimeMultirangeResponseSchema,
-    data: responseJson,
   });
 
   return withOptionalRaw({
-    options,
     data: {
       timeline: response.default.timelineData,
     },
+    options,
     raw: response,
   });
 };

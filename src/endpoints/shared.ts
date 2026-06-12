@@ -41,7 +41,7 @@ export const withOptionalRaw = <TReturn, TRaw>(args: {
 
 export const resolveCommon = <TRequest extends { hl?: string; tz?: number }>(
   ctx: EndpointContext,
-  request: TRequest
+  request: TRequest,
 ): { hl: string; tz: number } => ({
   hl: request.hl ?? ctx.defaultHl,
   tz: request.tz ?? ctx.defaultTz,

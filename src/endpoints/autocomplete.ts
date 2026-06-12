@@ -1,37 +1,26 @@
 import type { EndpointDebugOptions } from "../client/public-types";
 
 import { validateSchema } from "../core/http/validate-schema";
-import {
-  autocompleteRequestSchema,
-  autocompleteResponseSchema,
-  type AutocompleteResponse,
-  type Topic,
-} from "../schemas";
-import {
-  type EndpointContext,
-  type EndpointResultWithRaw,
-  resolveCommon,
-  withOptionalRaw,
-} from "./shared";
+import { autocompleteRequestSchema, autocompleteResponseSchema } from "../schemas";
+import type { AutocompleteResponse, Topic } from "../schemas";
+import { resolveCommon, withOptionalRaw } from "./shared";
+import type { EndpointContext, EndpointResultWithRaw } from "./shared";
 
 export interface AutocompleteData {
   topics: readonly Topic[];
 }
 
-export type AutocompleteResult = EndpointResultWithRaw<
-  AutocompleteData,
-  AutocompleteResponse
->;
+export type AutocompleteResult = EndpointResultWithRaw<AutocompleteData, AutocompleteResponse>;
 
 export const autocompleteEndpoint = async (
   ctx: EndpointContext,
   input: unknown,
-  options?: EndpointDebugOptions
+  options?: EndpointDebugOptions,
 ): Promise<AutocompleteResult> => {
   const request = validateSchema({
+    data: input,
     endpoint: "autocomplete.request",
     schema: autocompleteRequestSchema,
-    data: input,
   });
   const common = resolveCommon(ctx, request);
 
@@ -46,14 +35,14 @@ export const autocompleteEndpoint = async (
   });
 
   const response = validateSchema({
+    data: responseJson,
     endpoint: "autocomplete.response",
     schema: autocompleteResponseSchema,
-    data: responseJson,
   });
 
   return withOptionalRaw({
-    options,
     data: { topics: response.default.topics },
+    options,
     raw: response,
   });
 };

@@ -13,7 +13,7 @@ export const autocompleteResponseSchema = Schema.StructWithRest(
       topics: Schema.Array(topicSchema),
     }),
   }),
-  [Schema.Record(Schema.String, Schema.Unknown)]
+  [Schema.Record(Schema.String, Schema.Unknown)],
 );
 
 export type AutocompleteRequest = typeof autocompleteRequestSchema.Type;

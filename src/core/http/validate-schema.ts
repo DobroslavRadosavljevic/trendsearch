@@ -4,9 +4,7 @@ import { SchemaValidationError } from "../../errors";
 
 const formatIssue = SchemaIssue.makeFormatterDefault();
 
-const toIssues = (error: Schema.SchemaError): string[] => [
-  formatIssue(error.issue),
-];
+const toIssues = (error: Schema.SchemaError): string[] => [formatIssue(error.issue)];
 
 /**
  * Decodes unknown input with Effect Schema and wraps schema errors in the
@@ -20,23 +18,21 @@ export const validateSchema = <TSchema extends Schema.Top>(args: {
   try {
     return Schema.decodeUnknownSync(args.schema, {
       errors: "all",
-      onExcessProperty: args.endpoint.endsWith(".request")
-        ? "error"
-        : "preserve",
+      onExcessProperty: args.endpoint.endsWith(".request") ? "error" : "preserve",
     })(args.data);
   } catch (error) {
     if (error instanceof Schema.SchemaError) {
       throw new SchemaValidationError({
+        cause: error,
         endpoint: args.endpoint,
         issues: toIssues(error),
-        cause: error,
       });
     }
 
     throw new SchemaValidationError({
+      cause: error,
       endpoint: args.endpoint,
       issues: [error instanceof Error ? error.message : String(error)],
-      cause: error,
     });
   }
 };

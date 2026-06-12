@@ -1,4 +1,1 @@
-export {
-  trendingNowEndpoint,
-  type TrendingNowResult,
-} from "./experimental/trending-now";
+export { trendingNowEndpoint, type TrendingNowResult } from "./experimental/trending-now";

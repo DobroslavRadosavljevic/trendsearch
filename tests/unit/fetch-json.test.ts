@@ -15,29 +15,29 @@ describe("fetchGoogleJson", () => {
 
     const runtime = {
       baseUrl: "https://trends.google.com",
-      fetchFn: async () => {
+      cookieStore: undefined,
+      fetchFn: () => {
         calls += 1;
-        return responses[calls - 1] as Response;
+        return Promise.resolve(responses[calls - 1] as Response);
       },
-      timeoutMs: 1000,
+      proxyHook: undefined,
+      rateLimiter: new RateLimiter({ maxConcurrent: 1, minDelayMs: 0 }),
       retryConfig: {
-        maxRetries: 2,
         baseDelayMs: 1,
         maxDelayMs: 2,
+        maxRetries: 2,
       },
-      rateLimiter: new RateLimiter({ maxConcurrent: 1, minDelayMs: 0 }),
-      cookieStore: undefined,
-      proxyHook: undefined,
+      timeoutMs: 1000,
       userAgent: undefined,
     } as const;
 
     const data = await fetchGoogleJson({
-      runtime,
       request: {
         endpoint: "test",
         path: "/trends/api/example",
         stripGooglePrefix: true,
       },
+      runtime,
     });
 
     expect(data).toEqual({ ok: true });
@@ -47,28 +47,28 @@ describe("fetchGoogleJson", () => {
   it("throws after retry exhaustion", async () => {
     const runtime = {
       baseUrl: "https://trends.google.com",
-      fetchFn: async () => new Response("Too many requests", { status: 429 }),
-      timeoutMs: 1000,
+      cookieStore: undefined,
+      fetchFn: () => Promise.resolve(new Response("Too many requests", { status: 429 })),
+      proxyHook: undefined,
+      rateLimiter: new RateLimiter({ maxConcurrent: 1, minDelayMs: 0 }),
       retryConfig: {
-        maxRetries: 1,
         baseDelayMs: 1,
         maxDelayMs: 1,
+        maxRetries: 1,
       },
-      rateLimiter: new RateLimiter({ maxConcurrent: 1, minDelayMs: 0 }),
-      cookieStore: undefined,
-      proxyHook: undefined,
+      timeoutMs: 1000,
       userAgent: undefined,
     } as const;
 
     await expect(
       fetchGoogleJson({
-        runtime,
         request: {
           endpoint: "test",
           path: "/trends/api/example",
           stripGooglePrefix: true,
         },
-      })
+        runtime,
+      }),
     ).rejects.toBeInstanceOf(RateLimitError);
   });
 
@@ -77,31 +77,31 @@ describe("fetchGoogleJson", () => {
 
     const runtime = {
       baseUrl: "https://trends.google.com",
-      fetchFn: async () => {
+      cookieStore: undefined,
+      fetchFn: () => {
         calls += 1;
-        return new Response("Bad request", { status: 400 });
+        return Promise.resolve(new Response("Bad request", { status: 400 }));
       },
-      timeoutMs: 1000,
+      proxyHook: undefined,
+      rateLimiter: new RateLimiter({ maxConcurrent: 1, minDelayMs: 0 }),
       retryConfig: {
-        maxRetries: 3,
         baseDelayMs: 1,
         maxDelayMs: 1,
+        maxRetries: 3,
       },
-      rateLimiter: new RateLimiter({ maxConcurrent: 1, minDelayMs: 0 }),
-      cookieStore: undefined,
-      proxyHook: undefined,
+      timeoutMs: 1000,
       userAgent: undefined,
     } as const;
 
     await expect(
       fetchGoogleJson({
-        runtime,
         request: {
           endpoint: "test",
           path: "/trends/api/example",
           stripGooglePrefix: true,
         },
-      })
+        runtime,
+      }),
     ).rejects.toBeInstanceOf(TransportError);
 
     expect(calls).toBe(1);
@@ -110,38 +110,40 @@ describe("fetchGoogleJson", () => {
   it("captures retry-after on 429 responses", async () => {
     const runtime = {
       baseUrl: "https://trends.google.com",
-      fetchFn: async () =>
-        new Response("Too many requests", {
-          status: 429,
-          headers: {
-            "retry-after": "3",
-          },
-        }),
-      timeoutMs: 1000,
+      cookieStore: undefined,
+      fetchFn: () =>
+        Promise.resolve(
+          new Response("Too many requests", {
+            headers: {
+              "retry-after": "3",
+            },
+            status: 429,
+          }),
+        ),
+      proxyHook: undefined,
+      rateLimiter: new RateLimiter({ maxConcurrent: 1, minDelayMs: 0 }),
       retryConfig: {
-        maxRetries: 0,
         baseDelayMs: 1,
         maxDelayMs: 1,
+        maxRetries: 0,
       },
-      rateLimiter: new RateLimiter({ maxConcurrent: 1, minDelayMs: 0 }),
-      cookieStore: undefined,
-      proxyHook: undefined,
+      timeoutMs: 1000,
       userAgent: undefined,
     } as const;
 
     await expect(
       fetchGoogleJson({
-        runtime,
         request: {
           endpoint: "test",
           path: "/trends/api/example",
           stripGooglePrefix: true,
         },
-      })
+        runtime,
+      }),
     ).rejects.toMatchObject({
       code: "RATE_LIMIT_ERROR",
-      status: 429,
       retryAfterMs: 3000,
+      status: 429,
     });
   });
 
@@ -150,24 +152,23 @@ describe("fetchGoogleJson", () => {
 
     const runtime = {
       baseUrl: "https://trends.google.com",
-      fetchFn: async (_input: string, init?: RequestInit) => {
+      cookieStore: undefined,
+      fetchFn: (_input: string, init?: RequestInit) => {
         capturedHeaders = new Headers(init?.headers);
-        return new Response('{"ok":true}', { status: 200 });
+        return Promise.resolve(new Response('{"ok":true}', { status: 200 }));
       },
-      timeoutMs: 1000,
+      proxyHook: undefined,
+      rateLimiter: new RateLimiter({ maxConcurrent: 1, minDelayMs: 0 }),
       retryConfig: {
-        maxRetries: 0,
         baseDelayMs: 1,
         maxDelayMs: 1,
+        maxRetries: 0,
       },
-      rateLimiter: new RateLimiter({ maxConcurrent: 1, minDelayMs: 0 }),
-      cookieStore: undefined,
-      proxyHook: undefined,
+      timeoutMs: 1000,
       userAgent: undefined,
     } as const;
 
     const data = await fetchGoogleJson({
-      runtime,
       request: {
         endpoint: "test",
         path: "/trends/api/example",
@@ -175,6 +176,7 @@ describe("fetchGoogleJson", () => {
           hl: "cs-CZ",
         },
       },
+      runtime,
     });
 
     expect(data).toEqual({ ok: true });
@@ -186,34 +188,34 @@ describe("fetchGoogleJson", () => {
 
     const runtime = {
       baseUrl: "https://trends.google.com",
-      fetchFn: async (_input: string, init?: RequestInit) => {
+      cookieStore: undefined,
+      fetchFn: (_input: string, init?: RequestInit) => {
         capturedHeaders = new Headers(init?.headers);
-        return new Response('{"ok":true}', { status: 200 });
+        return Promise.resolve(new Response('{"ok":true}', { status: 200 }));
       },
-      timeoutMs: 1000,
+      proxyHook: undefined,
+      rateLimiter: new RateLimiter({ maxConcurrent: 1, minDelayMs: 0 }),
       retryConfig: {
-        maxRetries: 0,
         baseDelayMs: 1,
         maxDelayMs: 1,
+        maxRetries: 0,
       },
-      rateLimiter: new RateLimiter({ maxConcurrent: 1, minDelayMs: 0 }),
-      cookieStore: undefined,
-      proxyHook: undefined,
+      timeoutMs: 1000,
       userAgent: undefined,
     } as const;
 
     const data = await fetchGoogleJson({
-      runtime,
       request: {
         endpoint: "test",
+        headers: {
+          "accept-language": "de-DE",
+        },
         path: "/trends/api/example",
         query: {
           hl: "en-US",
         },
-        headers: {
-          "accept-language": "de-DE",
-        },
       },
+      runtime,
     });
 
     expect(data).toEqual({ ok: true });
@@ -223,27 +225,27 @@ describe("fetchGoogleJson", () => {
   it("throws TransportError for invalid JSON payloads", async () => {
     const runtime = {
       baseUrl: "https://trends.google.com",
-      fetchFn: async () => new Response("not-json", { status: 200 }),
-      timeoutMs: 1000,
+      cookieStore: undefined,
+      fetchFn: () => Promise.resolve(new Response("not-json", { status: 200 })),
+      proxyHook: undefined,
+      rateLimiter: new RateLimiter({ maxConcurrent: 1, minDelayMs: 0 }),
       retryConfig: {
-        maxRetries: 0,
         baseDelayMs: 1,
         maxDelayMs: 1,
+        maxRetries: 0,
       },
-      rateLimiter: new RateLimiter({ maxConcurrent: 1, minDelayMs: 0 }),
-      cookieStore: undefined,
-      proxyHook: undefined,
+      timeoutMs: 1000,
       userAgent: undefined,
     } as const;
 
     await expect(
       fetchGoogleJson({
-        runtime,
         request: {
           endpoint: "test",
           path: "/trends/api/example",
         },
-      })
+        runtime,
+      }),
     ).rejects.toMatchObject({
       code: "TRANSPORT_ERROR",
       responseBody: "not-json",
@@ -256,37 +258,38 @@ describe("fetchGoogleJson", () => {
 
     const runtime = {
       baseUrl: "https://trends.google.com",
-      fetchFn: async (input: string, init?: RequestInit) => {
+      cookieStore: undefined,
+      fetchFn: (input: string, init?: RequestInit) => {
         capturedUrl = input;
         capturedHeader = new Headers(init?.headers).get("x-proxy");
-        return new Response('{"ok":true}', { status: 200 });
+        return Promise.resolve(new Response('{"ok":true}', { status: 200 }));
       },
-      timeoutMs: 1000,
+      proxyHook: ({ init }: { init: RequestInit }) =>
+        Promise.resolve({
+          init: {
+            ...init,
+            headers: {
+              "x-proxy": "1",
+            },
+          },
+          url: "https://proxy.example.test/trends/api/example",
+        }),
+      rateLimiter: new RateLimiter({ maxConcurrent: 1, minDelayMs: 0 }),
       retryConfig: {
-        maxRetries: 0,
         baseDelayMs: 1,
         maxDelayMs: 1,
+        maxRetries: 0,
       },
-      rateLimiter: new RateLimiter({ maxConcurrent: 1, minDelayMs: 0 }),
-      cookieStore: undefined,
-      proxyHook: async ({ init }: { init: RequestInit }) => ({
-        url: "https://proxy.example.test/trends/api/example",
-        init: {
-          ...init,
-          headers: {
-            "x-proxy": "1",
-          },
-        },
-      }),
+      timeoutMs: 1000,
       userAgent: undefined,
     } as const;
 
     const data = await fetchGoogleJson({
-      runtime,
       request: {
         endpoint: "test",
         path: "/trends/api/example",
       },
+      runtime,
     });
 
     expect(data).toEqual({ ok: true });
@@ -300,38 +303,47 @@ describe("fetchGoogleJson", () => {
 
     const runtime = {
       baseUrl: "https://trends.google.com",
-      fetchFn: async (_input: string, init?: RequestInit) => {
+      cookieStore,
+      fetchFn: (_input: string, init?: RequestInit) => {
         const headers = new Headers(init?.headers);
         capturedHeaders.push(headers.get("cookie"));
         expect(headers.get("user-agent")).toBe("trendsearch-test");
-        return new Response('{"ok":true}', {
-          status: 200,
-          headers: {
-            "set-cookie": "SID=abc; Path=/; HttpOnly",
-          },
-        });
+        return Promise.resolve(
+          new Response('{"ok":true}', {
+            headers: {
+              "set-cookie": "SID=abc; Path=/; HttpOnly",
+            },
+            status: 200,
+          }),
+        );
       },
-      timeoutMs: 1000,
+      proxyHook: undefined,
+      rateLimiter: new RateLimiter({ maxConcurrent: 1, minDelayMs: 0 }),
       retryConfig: {
-        maxRetries: 0,
         baseDelayMs: 1,
         maxDelayMs: 1,
+        maxRetries: 0,
       },
-      rateLimiter: new RateLimiter({ maxConcurrent: 1, minDelayMs: 0 }),
-      cookieStore,
-      proxyHook: undefined,
+      timeoutMs: 1000,
       userAgent: "trendsearch-test",
     } as const;
 
-    for (let index = 0; index < 2; index += 1) {
+    const fetchSequentially = async (remaining: number): Promise<void> => {
+      if (remaining <= 0) {
+        return;
+      }
+
       await fetchGoogleJson({
-        runtime,
         request: {
           endpoint: "test",
           path: "/trends/api/example",
         },
+        runtime,
       });
-    }
+      await fetchSequentially(remaining - 1);
+    };
+
+    await fetchSequentially(2);
 
     expect(capturedHeaders).toEqual([null, "SID=abc"]);
   });
@@ -339,32 +351,27 @@ describe("fetchGoogleJson", () => {
   it("fails timed-out requests as TransportError", async () => {
     const runtime = {
       baseUrl: "https://trends.google.com",
-      fetchFn: async () =>
-        new Promise<Response>((resolve) => {
-          setTimeout(() => {
-            resolve(new Response('{"late":true}', { status: 200 }));
-          }, 25);
-        }),
-      timeoutMs: 1,
+      cookieStore: undefined,
+      fetchFn: () => Bun.sleep(25).then(() => new Response('{"late":true}', { status: 200 })),
+      proxyHook: undefined,
+      rateLimiter: new RateLimiter({ maxConcurrent: 1, minDelayMs: 0 }),
       retryConfig: {
-        maxRetries: 0,
         baseDelayMs: 1,
         maxDelayMs: 1,
+        maxRetries: 0,
       },
-      rateLimiter: new RateLimiter({ maxConcurrent: 1, minDelayMs: 0 }),
-      cookieStore: undefined,
-      proxyHook: undefined,
+      timeoutMs: 1,
       userAgent: undefined,
     } as const;
 
     await expect(
       fetchGoogleJson({
-        runtime,
         request: {
           endpoint: "test",
           path: "/trends/api/example",
         },
-      })
+        runtime,
+      }),
     ).rejects.toMatchObject({
       code: "TRANSPORT_ERROR",
     });

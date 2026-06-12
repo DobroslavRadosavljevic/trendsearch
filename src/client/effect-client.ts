@@ -34,41 +34,32 @@ export type EffectTrendSearchClient = EffectClientNamespace<TrendSearchClient>;
 
 type PromiseClientNamespace = Record<string, unknown>;
 
-const toEffectError = (
-  endpoint: string,
-  error: unknown
-): TrendSearchFailure => {
+const toEffectError = (endpoint: string, error: unknown): TrendSearchFailure => {
   if (isTrendSearchError(error)) {
     return error as TrendSearchFailure;
   }
 
   return new UnexpectedResponseError({
-    endpoint,
-    message:
-      error instanceof Error
-        ? error.message
-        : `Unexpected failure in ${endpoint}.`,
     cause: error,
+    endpoint,
+    message: error instanceof Error ? error.message : `Unexpected failure in ${endpoint}.`,
   });
 };
 
 const wrapEndpoint =
   <TInput, TOptions, TOutput>(
     endpoint: string,
-    run: (input: TInput, options?: TOptions) => Promise<TOutput>
-  ): ((
-    input: TInput,
-    options?: TOptions
-  ) => Effect.Effect<TOutput, TrendSearchFailure>) =>
+    run: (input: TInput, options?: TOptions) => Promise<TOutput>,
+  ): ((input: TInput, options?: TOptions) => Effect.Effect<TOutput, TrendSearchFailure>) =>
   (input: TInput, options?: TOptions) =>
     Effect.tryPromise({
-      try: () => run(input, options),
       catch: (error) => toEffectError(endpoint, error),
+      try: () => run(input, options),
     });
 
 const mapPromiseClient = (
   namespace: PromiseClientNamespace,
-  path: readonly string[] = []
+  path: readonly string[] = [],
 ): PromiseClientNamespace =>
   Object.fromEntries(
     Object.entries(namespace).map(([key, value]) => {
@@ -78,28 +69,21 @@ const mapPromiseClient = (
           key,
           wrapEndpoint(
             nextPath.join("."),
-            value as (input: unknown, options?: unknown) => Promise<unknown>
+            value as (input: unknown, options?: unknown) => Promise<unknown>,
           ),
         ];
       }
 
       if (value && typeof value === "object") {
-        return [
-          key,
-          mapPromiseClient(value as PromiseClientNamespace, nextPath),
-        ];
+        return [key, mapPromiseClient(value as PromiseClientNamespace, nextPath)];
       }
 
       return [key, value];
-    })
+    }),
   );
 
-const createEffectClientFromPromiseClient = (
-  client: TrendSearchClient
-): EffectTrendSearchClient =>
-  mapPromiseClient(
-    client as unknown as PromiseClientNamespace
-  ) as EffectTrendSearchClient;
+const createEffectClientFromPromiseClient = (client: TrendSearchClient): EffectTrendSearchClient =>
+  mapPromiseClient(client as unknown as PromiseClientNamespace) as EffectTrendSearchClient;
 
 /**
  * Creates a TrendSearch client whose endpoint methods return native Effects.
@@ -108,24 +92,18 @@ const createEffectClientFromPromiseClient = (
  * be composed with `Effect.gen`, `Effect.catchTag`, `Effect.retry`, layers, and
  * other Effect v4 primitives before the caller runs them.
  */
-export const createEffectClient = (
-  config: CreateClientConfig = {}
-): EffectTrendSearchClient =>
+export const createEffectClient = (config: CreateClientConfig = {}): EffectTrendSearchClient =>
   createEffectClientFromPromiseClient(createPromiseClient(config));
 
 /** Context service tag for injecting a native TrendSearch Effect client. */
-export class TrendSearch extends Context.Service<
-  TrendSearch,
-  EffectTrendSearchClient
->()("trendsearch/TrendSearch") {
+export class TrendSearch extends Context.Service<TrendSearch, EffectTrendSearchClient>()(
+  "trendsearch/TrendSearch",
+) {
   /** Primary Effect v4 layer constructor for a native TrendSearch client. */
-  static readonly layer = (
-    config: CreateClientConfig = {}
-  ): Layer.Layer<TrendSearch> =>
+  static readonly layer = (config: CreateClientConfig = {}): Layer.Layer<TrendSearch> =>
     Layer.succeed(this, createEffectClient(config));
 }
 
 /** Creates an Effect layer that provides a native TrendSearch client service. */
-export const TrendSearchLive = (
-  config: CreateClientConfig = {}
-): Layer.Layer<TrendSearch> => TrendSearch.layer(config);
+export const TrendSearchLive = (config: CreateClientConfig = {}): Layer.Layer<TrendSearch> =>
+  TrendSearch.layer(config);

@@ -35,22 +35,22 @@ export interface FetchRuntime {
 
 const toRetryDecision = (error: unknown) => {
   if (isRateLimitError(error)) {
-    return { retryable: true, reason: "rate-limit" };
+    return { reason: "rate-limit", retryable: true };
   }
 
   if (isTransportError(error)) {
     if (!error.status) {
-      return { retryable: true, reason: "network" };
+      return { reason: "network", retryable: true };
     }
 
     if (error.status >= 500) {
-      return { retryable: true, reason: "server-error" };
+      return { reason: "server-error", retryable: true };
     }
 
-    return { retryable: false, reason: "client-error" };
+    return { reason: "client-error", retryable: false };
   }
 
-  return { retryable: false, reason: "unknown" };
+  return { reason: "unknown", retryable: false };
 };
 
 const truncate = (text: string, maxLength = 400): string => {
@@ -96,7 +96,7 @@ const buildRequest = (args: {
   runtime: FetchRuntime;
   request: RequestConfig;
 }): Effect.Effect<{ url: string; init: RequestInit }, unknown> =>
-  Effect.gen(function* buildRequest() {
+  Effect.gen(function* buildRuntimeRequest() {
     const url = buildUrl({
       baseUrl: args.runtime.baseUrl,
       path: args.request.path,
@@ -116,15 +116,16 @@ const buildRequest = (args: {
       }
     }
 
-    if (args.runtime.cookieStore) {
-      const cookieHeader = yield* Effect.tryPromise({
-        try: async () => args.runtime.cookieStore?.getCookieHeader(url),
+    const { cookieStore } = args.runtime;
+    if (cookieStore) {
+      const cookieHeader = yield* Effect.tryPromise<string | undefined, TransportError>({
         catch: (error) =>
           new TransportError({
+            cause: error,
             message: `Cookie store failed before calling ${args.request.endpoint}.`,
             url,
-            cause: error,
           }),
+        try: () => cookieStore.getCookieHeader(url),
       });
       if (cookieHeader && !headers.has("cookie")) {
         headers.set("cookie", cookieHeader);
@@ -132,28 +133,28 @@ const buildRequest = (args: {
     }
 
     const init: RequestInit = {
-      method: args.request.method ?? "GET",
-      headers,
       body: args.request.body,
+      headers,
+      method: args.request.method ?? "GET",
     };
 
-    if (!args.runtime.proxyHook) {
-      return { url, init };
+    const { proxyHook } = args.runtime;
+    if (!proxyHook) {
+      return { init, url };
     }
 
-    const proxied = yield* Effect.tryPromise({
-      try: async (): Promise<ProxyHookOutput> =>
-        args.runtime.proxyHook?.({ url, init }) ?? {},
+    const proxied = yield* Effect.tryPromise<ProxyHookOutput, TransportError>({
       catch: (error) =>
         new TransportError({
+          cause: error,
           message: `Proxy hook failed before calling ${args.request.endpoint}.`,
           url,
-          cause: error,
         }),
+      try: () => Promise.resolve(proxyHook({ init, url })),
     });
     return {
-      url: proxied.url ?? url,
       init: proxied.init ?? init,
+      url: proxied.url ?? url,
     };
   });
 
@@ -165,11 +166,6 @@ export const requestOnceEffect = (args: {
     const { url, init } = yield* buildRequest(args);
 
     const response = yield* Effect.tryPromise({
-      try: (signal) =>
-        args.runtime.fetchFn(url, {
-          ...init,
-          signal,
-        }),
       catch: (error) => {
         if (isTrendSearchError(error)) {
           return error;
@@ -177,11 +173,16 @@ export const requestOnceEffect = (args: {
 
         const message = error instanceof Error ? error.message : String(error);
         return new TransportError({
+          cause: error,
           message: `Network error while calling ${args.request.endpoint}: ${message}`,
           url,
-          cause: error,
         });
       },
+      try: (signal) =>
+        args.runtime.fetchFn(url, {
+          ...init,
+          signal,
+        }),
     }).pipe(
       Effect.timeout(args.runtime.timeoutMs),
       Effect.mapError((error) => {
@@ -190,40 +191,37 @@ export const requestOnceEffect = (args: {
         }
 
         return new TransportError({
+          cause: error,
           message: `Network error while calling ${args.request.endpoint}: request timed out after ${args.runtime.timeoutMs}ms`,
           url,
-          cause: error,
         });
-      })
+      }),
     );
 
     if (args.runtime.cookieStore) {
       const setCookies = getSetCookieHeaders(response.headers);
       if (setCookies.length > 0) {
         yield* Effect.tryPromise({
-          try: () =>
-            args.runtime.cookieStore?.setCookieHeaders(url, setCookies) ??
-            Promise.resolve(),
           catch: (error) =>
             new TransportError({
+              cause: error,
               message: `Cookie store failed after calling ${args.request.endpoint}.`,
               url,
-              cause: error,
             }),
+          try: () =>
+            args.runtime.cookieStore?.setCookieHeaders(url, setCookies) ?? Promise.resolve(),
         });
       }
     }
 
     const text = yield* Effect.tryPromise({
-      try: () => readResponseText(response),
       catch: () => "",
+      try: () => readResponseText(response),
     });
 
     if (!response.ok) {
       if (response.status === 429) {
-        const retryAfterMs = parseRetryAfterMs(
-          response.headers.get("retry-after")
-        );
+        const retryAfterMs = parseRetryAfterMs(response.headers.get("retry-after"));
 
         const retryHint =
           typeof retryAfterMs === "number"
@@ -233,10 +231,10 @@ export const requestOnceEffect = (args: {
         return yield* Effect.fail(
           new RateLimitError({
             message: `Rate limited on ${args.request.endpoint} (HTTP 429). Increase delay/backoff and reduce request concurrency.${retryHint}`,
+            retryAfterMs,
             status: response.status,
             url,
-            retryAfterMs,
-          })
+          }),
         );
       }
 
@@ -248,10 +246,10 @@ export const requestOnceEffect = (args: {
       return yield* Effect.fail(
         new TransportError({
           message: `HTTP ${response.status} while calling ${args.request.endpoint}.${detail}`,
-          url,
-          status: response.status,
           responseBody: truncate(text),
-        })
+          status: response.status,
+          url,
+        }),
       );
     }
 
@@ -264,9 +262,9 @@ export const fetchTextEffect = (args: {
   request: RequestConfig;
 }): Effect.Effect<string, unknown> =>
   runWithRetryEffect({
-    task: args.runtime.rateLimiter.scheduleEffect(requestOnceEffect(args)),
     policy: args.runtime.retryConfig,
     shouldRetry: toRetryDecision,
+    task: args.runtime.rateLimiter.scheduleEffect(requestOnceEffect(args)),
   });
 
 /** Fetches text through rate limiting, retry, timeout, cookie, and proxy layers. */
@@ -280,26 +278,24 @@ export const fetchGoogleJsonEffect = (args: {
   runtime: FetchRuntime;
   request: RequestConfig;
 }): Effect.Effect<unknown, unknown> =>
-  Effect.gen(function* fetchGoogleJsonEffect() {
+  Effect.gen(function* parseGoogleJson() {
     const text = yield* fetchTextEffect(args);
-    const payload = args.request.stripGooglePrefix
-      ? stripGooglePrefix(text)
-      : text;
+    const payload = args.request.stripGooglePrefix ? stripGooglePrefix(text) : text;
 
     try {
       return JSON.parse(payload);
     } catch (error) {
       return yield* Effect.fail(
         new TransportError({
+          cause: error,
           message: `Invalid JSON received from ${args.request.endpoint}.`,
+          responseBody: truncate(payload),
           url: buildUrl({
             baseUrl: args.runtime.baseUrl,
             path: args.request.path,
             query: args.request.query,
           }),
-          responseBody: truncate(payload),
-          cause: error,
-        })
+        }),
       );
     }
   });

@@ -1,9 +1,6 @@
 import type { Schema } from "effect";
 
-import type {
-  EndpointDebugOptions,
-  TrendSearchClient,
-} from "../../client/public-types";
+import type { EndpointDebugOptions, TrendSearchClient } from "../../client/public-types";
 
 /** Input available to a CLI endpoint request builder. */
 export interface BuildRequestContext {
@@ -33,7 +30,7 @@ export interface EndpointCommandDefinition {
   invoke: (
     client: TrendSearchClient,
     request: unknown,
-    debug: EndpointDebugOptions
+    debug: EndpointDebugOptions,
   ) => Promise<unknown>;
 }
 

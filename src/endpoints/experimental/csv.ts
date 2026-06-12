@@ -8,12 +8,8 @@ import {
   relatedQueriesRequestSchema,
   relatedTopicsRequestSchema,
 } from "../../schemas";
-import {
-  type EndpointContext,
-  type EndpointResultWithRaw,
-  resolveCommon,
-  withOptionalRaw,
-} from "../shared";
+import { resolveCommon, withOptionalRaw } from "../shared";
+import type { EndpointContext, EndpointResultWithRaw } from "../shared";
 import {
   buildMultirangeExplorePayload,
   fetchExploreWidget,
@@ -30,12 +26,12 @@ type CsvResult = EndpointResultWithRaw<CsvData, string>;
 export const interestOverTimeCsvEndpoint = async (
   ctx: EndpointContext,
   input: unknown,
-  options?: EndpointDebugOptions
+  options?: EndpointDebugOptions,
 ): Promise<CsvResult> => {
   const request = validateSchema({
+    data: input,
     endpoint: "experimental.interestOverTimeCsv.request",
     schema: interestOverTimeRequestSchema,
-    data: input,
   });
 
   const common = resolveCommon(ctx, request);
@@ -51,18 +47,18 @@ export const interestOverTimeCsvEndpoint = async (
     path: "/trends/api/widgetdata/multiline/csv",
     query: {
       hl: common.hl,
-      tz: common.tz,
       req: JSON.stringify(widget.request),
       token: widget.token,
+      tz: common.tz,
     },
   });
 
   return withOptionalRaw({
-    options,
     data: {
-      csv,
       contentType: "text/csv",
+      csv,
     },
+    options,
     raw: csv,
   });
 };
@@ -70,25 +66,24 @@ export const interestOverTimeCsvEndpoint = async (
 export const interestOverTimeMultirangeCsvEndpoint = async (
   ctx: EndpointContext,
   input: unknown,
-  options?: EndpointDebugOptions
+  options?: EndpointDebugOptions,
 ): Promise<CsvResult> => {
   const request = validateSchema({
+    data: input,
     endpoint: "experimental.interestOverTimeMultirangeCsv.request",
     schema: interestOverTimeMultirangeRequestSchema,
-    data: input,
   });
 
   const common = resolveCommon(ctx, request);
   const widget = await fetchRawExploreWidget({
     ctx,
     endpoint: "experimental.interestOverTimeMultirangeCsv.explore",
-    responseEndpoint:
-      "experimental.interestOverTimeMultirangeCsv.explore.response",
-    request,
     payload: buildMultirangeExplorePayload({
       endpoint: "experimental.interestOverTimeMultirangeCsv.request",
       request,
     }),
+    request,
+    responseEndpoint: "experimental.interestOverTimeMultirangeCsv.explore.response",
     widgetId: "TIMESERIES",
   });
 
@@ -97,18 +92,18 @@ export const interestOverTimeMultirangeCsvEndpoint = async (
     path: "/trends/api/widgetdata/multirange/csv",
     query: {
       hl: common.hl,
-      tz: common.tz,
       req: JSON.stringify(widget.request),
       token: widget.token,
+      tz: common.tz,
     },
   });
 
   return withOptionalRaw({
-    options,
     data: {
-      csv,
       contentType: "text/csv",
+      csv,
     },
+    options,
     raw: csv,
   });
 };
@@ -116,12 +111,12 @@ export const interestOverTimeMultirangeCsvEndpoint = async (
 export const interestByRegionCsvEndpoint = async (
   ctx: EndpointContext,
   input: unknown,
-  options?: EndpointDebugOptions
+  options?: EndpointDebugOptions,
 ): Promise<CsvResult> => {
   const request = validateSchema({
+    data: input,
     endpoint: "experimental.interestByRegionCsv.request",
     schema: interestByRegionRequestSchema,
-    data: input,
   });
 
   const common = resolveCommon(ctx, request);
@@ -143,18 +138,18 @@ export const interestByRegionCsvEndpoint = async (
     path: "/trends/api/widgetdata/comparedgeo/csv",
     query: {
       hl: common.hl,
-      tz: common.tz,
       req: JSON.stringify(widgetRequest),
       token: widget.token,
+      tz: common.tz,
     },
   });
 
   return withOptionalRaw({
-    options,
     data: {
-      csv,
       contentType: "text/csv",
+      csv,
     },
+    options,
     raw: csv,
   });
 };
@@ -162,12 +157,12 @@ export const interestByRegionCsvEndpoint = async (
 export const relatedQueriesCsvEndpoint = async (
   ctx: EndpointContext,
   input: unknown,
-  options?: EndpointDebugOptions
+  options?: EndpointDebugOptions,
 ): Promise<CsvResult> => {
   const request = validateSchema({
+    data: input,
     endpoint: "experimental.relatedQueriesCsv.request",
     schema: relatedQueriesRequestSchema,
-    data: input,
   });
 
   const common = resolveCommon(ctx, request);
@@ -183,18 +178,18 @@ export const relatedQueriesCsvEndpoint = async (
     path: "/trends/api/widgetdata/relatedsearches/csv",
     query: {
       hl: common.hl,
-      tz: common.tz,
       req: JSON.stringify(widget.request),
       token: widget.token,
+      tz: common.tz,
     },
   });
 
   return withOptionalRaw({
-    options,
     data: {
-      csv,
       contentType: "text/csv",
+      csv,
     },
+    options,
     raw: csv,
   });
 };
@@ -202,12 +197,12 @@ export const relatedQueriesCsvEndpoint = async (
 export const relatedTopicsCsvEndpoint = async (
   ctx: EndpointContext,
   input: unknown,
-  options?: EndpointDebugOptions
+  options?: EndpointDebugOptions,
 ): Promise<CsvResult> => {
   const request = validateSchema({
+    data: input,
     endpoint: "experimental.relatedTopicsCsv.request",
     schema: relatedTopicsRequestSchema,
-    data: input,
   });
 
   const common = resolveCommon(ctx, request);
@@ -223,18 +218,18 @@ export const relatedTopicsCsvEndpoint = async (
     path: "/trends/api/widgetdata/relatedsearches/csv",
     query: {
       hl: common.hl,
-      tz: common.tz,
       req: JSON.stringify(widget.request),
       token: widget.token,
+      tz: common.tz,
     },
   });
 
   return withOptionalRaw({
-    options,
     data: {
-      csv,
       contentType: "text/csv",
+      csv,
     },
+    options,
     raw: csv,
   });
 };

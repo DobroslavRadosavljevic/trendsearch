@@ -8,8 +8,8 @@ describe("buildUrl", () => {
       baseUrl: "https://trends.google.com",
       path: "/trends/api/explore",
       query: {
-        req: '{"keyword":"typescript"}',
         hl: "en-US",
+        req: '{"keyword":"typescript"}',
       },
     });
 

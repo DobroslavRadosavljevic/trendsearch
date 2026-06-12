@@ -1,18 +1,10 @@
 import type { EndpointDebugOptions } from "../client/public-types";
 
 import { validateSchema } from "../core/http/validate-schema";
-import {
-  interestByRegionRequestSchema,
-  interestByRegionResponseSchema,
-  type GeoMapData,
-  type InterestByRegionResponse,
-} from "../schemas";
-import {
-  type EndpointContext,
-  type EndpointResultWithRaw,
-  resolveCommon,
-  withOptionalRaw,
-} from "./shared";
+import { interestByRegionRequestSchema, interestByRegionResponseSchema } from "../schemas";
+import type { GeoMapData, InterestByRegionResponse } from "../schemas";
+import { resolveCommon, withOptionalRaw } from "./shared";
+import type { EndpointContext, EndpointResultWithRaw } from "./shared";
 import { fetchExploreWidget } from "./widget";
 
 export interface InterestByRegionData {
@@ -27,12 +19,12 @@ export type InterestByRegionResult = EndpointResultWithRaw<
 export const interestByRegionEndpoint = async (
   ctx: EndpointContext,
   input: unknown,
-  options?: EndpointDebugOptions
+  options?: EndpointDebugOptions,
 ): Promise<InterestByRegionResult> => {
   const request = validateSchema({
+    data: input,
     endpoint: "interestByRegion.request",
     schema: interestByRegionRequestSchema,
-    data: input,
   });
 
   const common = resolveCommon(ctx, request);
@@ -54,24 +46,24 @@ export const interestByRegionEndpoint = async (
     path: "/trends/api/widgetdata/comparedgeo",
     query: {
       hl: common.hl,
-      tz: common.tz,
       req: JSON.stringify(widgetRequest),
       token: widget.token,
+      tz: common.tz,
     },
     stripGooglePrefix: true,
   });
 
   const response = validateSchema({
+    data: responseJson,
     endpoint: "interestByRegion.response",
     schema: interestByRegionResponseSchema,
-    data: responseJson,
   });
 
   return withOptionalRaw({
-    options,
     data: {
       regions: response.default.geoMapData,
     },
+    options,
     raw: response,
   });
 };

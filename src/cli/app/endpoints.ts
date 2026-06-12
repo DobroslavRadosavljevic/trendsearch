@@ -1,10 +1,7 @@
 import { Effect, Option } from "effect";
 import { Argument, Command as EffectCommand } from "effect/unstable/cli";
 
-import type {
-  CreateClientConfig,
-  TrendSearchClient,
-} from "../../client/public-types";
+import type { CreateClientConfig, TrendSearchClient } from "../../client/public-types";
 import type { EndpointCommandDefinition } from "../commands";
 import type { CliConfigStore } from "../config";
 import type { CliIo } from "../output";
@@ -29,11 +26,11 @@ const makeEndpointCommand = (args: {
 }) => {
   const leaf = args.definition.path.at(-1) ?? args.definition.id;
   const makeArgument = (arg: EndpointCommandDefinition["args"][number]) => {
-    const name = arg.label.replaceAll(/[<>[\].]/g, "");
+    const name = arg.label.replaceAll(/[<>[\].]/gu, "");
     if (arg.label.includes("...")) {
       return Argument.string(name).pipe(
         Argument.variadic({ min: 0 }),
-        Argument.withDescription(arg.description)
+        Argument.withDescription(arg.description),
       );
     }
 
@@ -41,45 +38,40 @@ const makeEndpointCommand = (args: {
       return Argument.string(name).pipe(
         Argument.optional,
         Argument.map(optionToUndefined),
-        Argument.withDescription(arg.description)
+        Argument.withDescription(arg.description),
       );
     }
 
-    return Argument.string(name).pipe(
-      Argument.withDescription(arg.description)
-    );
+    return Argument.string(name).pipe(Argument.withDescription(arg.description));
   };
 
   const config = {
     ...makeOptionConfig(args.definition.options),
     ...Object.fromEntries(
-      args.definition.args.map((arg, index) => [
-        `argument${index}`,
-        makeArgument(arg),
-      ])
+      args.definition.args.map((arg, index) => [`argument${index}`, makeArgument(arg)]),
     ),
   };
 
   return EffectCommand.make(leaf, config, (input) =>
-    Effect.gen(function* makeEndpointCommand() {
+    Effect.gen(function* runEndpointCommand() {
       const root = yield* args.rootCommand;
       const merged = { ...root, ...(input as Record<string, unknown>) };
       yield* promiseHandler(() =>
         executeEndpointCommand({
+          configStore: args.configStore,
+          createClient: args.createClient,
           definition: args.definition,
+          env: args.env,
+          io: args.io,
+          options: merged,
           positionals: args.definition.args.map((_, index) => {
             const key = `argument${index}`;
             return merged[key];
           }),
-          options: merged,
-          io: args.io,
-          env: args.env,
-          configStore: args.configStore,
           stdin: args.stdin,
-          createClient: args.createClient,
-        })
+        }),
       );
-    })
+    }),
   ).pipe(EffectCommand.withDescription(args.definition.summary));
 };
 
@@ -111,8 +103,8 @@ export const makeEndpointCommands = (args: {
   const grouped = [...byRoot.entries()].map(([root, commands]) =>
     EffectCommand.make(root).pipe(
       EffectCommand.withDescription(`${root} commands.`),
-      EffectCommand.withSubcommands(commands)
-    )
+      EffectCommand.withSubcommands(commands),
+    ),
   );
 
   return [...direct, ...grouped];

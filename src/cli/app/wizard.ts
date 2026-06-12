@@ -1,10 +1,7 @@
 import { Effect } from "effect";
 import { Command as EffectCommand } from "effect/unstable/cli";
 
-import type {
-  CreateClientConfig,
-  TrendSearchClient,
-} from "../../client/public-types";
+import type { CreateClientConfig, TrendSearchClient } from "../../client/public-types";
 import type { CliConfigStore } from "../config";
 import type { CliIo } from "../output";
 import type { RootCommand } from "./root";
@@ -25,7 +22,7 @@ export const makeWizardCommand = (args: {
   createClient: (config?: CreateClientConfig) => TrendSearchClient;
 }) =>
   EffectCommand.make("wizard", {}, (options) =>
-    Effect.gen(function* makeWizardCommand() {
+    Effect.gen(function* runWizardCommand() {
       const root = yield* args.rootCommand;
       yield* promiseHandler(async () => {
         const selection = await runWizardPrompt();
@@ -36,24 +33,24 @@ export const makeWizardCommand = (args: {
         const definition = findEndpointDefinitionByPath(selection.endpointPath);
         if (!definition) {
           throw new CliUsageError({
-            message: "Unknown wizard endpoint selection.",
             details: { endpointPath: selection.endpointPath },
+            message: "Unknown wizard endpoint selection.",
           });
         }
 
         await executeEndpointCommand({
-          definition,
-          positionals: [],
-          options: { ...root, ...options },
-          io: args.io,
-          env: args.env,
           configStore: args.configStore,
-          stdin: args.stdin,
           createClient: args.createClient,
-          forcedRequest: selection.request,
+          definition,
+          env: args.env,
           forcedOutput: selection.output,
           forcedRaw: selection.raw,
+          forcedRequest: selection.request,
+          io: args.io,
+          options: { ...root, ...options },
+          positionals: [],
+          stdin: args.stdin,
         });
       });
-    })
+    }),
   ).pipe(EffectCommand.withDescription("Run the interactive endpoint wizard."));

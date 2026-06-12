@@ -11,31 +11,29 @@ import { makeWizardCommand } from "./wizard";
 export type { CreateProgramOptions, TrendsearchCommand } from "./types";
 
 /** Creates the native Effect CLI command tree for `trendsearch`. */
-export const createProgram = (
-  options: CreateProgramOptions
-): TrendsearchCommand => {
+export const createProgram = (options: CreateProgramOptions): TrendsearchCommand => {
   const createClient = options.createClient ?? defaultCreateClient;
   const rootCommand = makeRootCommand();
 
   const shared = {
-    rootCommand,
-    io: options.io,
-    env: options.env,
     configStore: options.configStore,
-    stdin: options.stdin,
     createClient,
+    env: options.env,
+    io: options.io,
+    rootCommand,
+    stdin: options.stdin,
   };
 
   return rootCommand.pipe(
     EffectCommand.withSubcommands([
       ...makeEndpointCommands(shared),
       makeConfigCommands({
-        rootCommand,
-        io: options.io,
         env: options.env,
+        io: options.io,
+        rootCommand,
         store: options.configStore,
       }),
       makeWizardCommand(shared),
-    ])
+    ]),
   ) as TrendsearchCommand;
 };

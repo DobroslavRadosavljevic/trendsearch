@@ -20,12 +20,12 @@ const safeConfigAction = async (args: {
   task: () => unknown | Promise<unknown>;
 }): Promise<void> => {
   const resolved = resolveGlobalOptions({
+    env: args.env,
     flags: {
       output: args.options.output as GlobalFlagOptions["output"],
     },
-    env: args.env,
-    store: args.store,
     stdoutIsTty: args.io.stdout.isTTY === true,
+    store: args.store,
   });
 
   try {
@@ -38,9 +38,9 @@ const safeConfigAction = async (args: {
   } catch (error) {
     const normalized = normalizeCliError(error);
     writeErrorEnvelope({
+      error: normalized,
       io: args.io,
       mode: resolved.output,
-      error: normalized,
     });
     throw createCliExitSignal(normalized.exitCode);
   }
@@ -53,25 +53,22 @@ export const makeConfigCommands = (args: {
   env: Record<string, string | undefined>;
   store: CliConfigStore;
 }) => {
-  const get = EffectCommand.make(
-    "get",
-    { key: Argument.string("key") },
-    (config) =>
-      Effect.gen(function* get() {
-        const root = yield* args.rootCommand;
-        yield* promiseHandler(() =>
-          safeConfigAction({
-            io: args.io,
-            env: args.env,
-            store: args.store,
-            options: { ...root, ...config },
-            task: () => ({
-              key: config.key,
-              value: args.store.get(config.key),
-            }),
-          })
-        );
-      })
+  const get = EffectCommand.make("get", { key: Argument.string("key") }, (config) =>
+    Effect.gen(function* runGetConfig() {
+      const root = yield* args.rootCommand;
+      yield* promiseHandler(() =>
+        safeConfigAction({
+          env: args.env,
+          io: args.io,
+          options: { ...root, ...config },
+          store: args.store,
+          task: () => ({
+            key: config.key,
+            value: args.store.get(config.key),
+          }),
+        }),
+      );
+    }),
   ).pipe(EffectCommand.withDescription("Get a persisted config value."));
 
   const set = EffectCommand.make(
@@ -79,94 +76,89 @@ export const makeConfigCommands = (args: {
     {
       json: Flag.boolean("json").pipe(
         Flag.withDescription("Parse value as JSON."),
-        Flag.withDefault(false)
+        Flag.withDefault(false),
       ),
       key: Argument.string("key"),
       value: Argument.string("value"),
     },
     (config) =>
-      Effect.gen(function* set() {
+      Effect.gen(function* runSetConfig() {
         const root = yield* args.rootCommand;
         yield* promiseHandler(() =>
           safeConfigAction({
-            io: args.io,
             env: args.env,
-            store: args.store,
+            io: args.io,
             options: { ...root, ...config },
+            store: args.store,
             task: () => {
-              const parsed = config.json
-                ? parseJsonInput(config.value)
-                : config.value;
+              const parsed = config.json ? parseJsonInput(config.value) : config.value;
               args.store.set(
                 config.key,
                 normalizeStoredConfigValue({
                   key: config.key,
                   value: parsed,
-                })
+                }),
               );
               return { key: config.key, value: args.store.get(config.key) };
             },
-          })
+          }),
         );
-      })
+      }),
   ).pipe(EffectCommand.withDescription("Persist a config value."));
 
-  const unset = EffectCommand.make(
-    "unset",
-    { key: Argument.string("key") },
-    (config) =>
-      Effect.gen(function* unset() {
-        const root = yield* args.rootCommand;
-        yield* promiseHandler(() =>
-          safeConfigAction({
-            io: args.io,
-            env: args.env,
-            store: args.store,
-            options: { ...root, ...config },
-            task: () => {
-              args.store.delete(config.key);
-              return { key: config.key, removed: true };
-            },
-          })
-        );
-      })
+  const unset = EffectCommand.make("unset", { key: Argument.string("key") }, (config) =>
+    Effect.gen(function* runUnsetConfig() {
+      const root = yield* args.rootCommand;
+      yield* promiseHandler(() =>
+        safeConfigAction({
+          env: args.env,
+          io: args.io,
+          options: { ...root, ...config },
+          store: args.store,
+          task: () => {
+            args.store.delete(config.key);
+            return { key: config.key, removed: true };
+          },
+        }),
+      );
+    }),
   ).pipe(EffectCommand.withDescription("Delete a persisted config value."));
 
   const list = EffectCommand.make("list", {}, (config) =>
-    Effect.gen(function* list() {
+    Effect.gen(function* runListConfig() {
       const root = yield* args.rootCommand;
       yield* promiseHandler(() =>
         safeConfigAction({
-          io: args.io,
           env: args.env,
-          store: args.store,
+          io: args.io,
           options: { ...root, ...config },
+          store: args.store,
           task: () => args.store.all(),
-        })
+        }),
       );
-    })
+    }),
   ).pipe(EffectCommand.withDescription("List all persisted config values."));
 
   const reset = EffectCommand.make("reset", {}, (config) =>
-    Effect.gen(function* reset() {
+    Effect.gen(function* runResetConfig() {
       const root = yield* args.rootCommand;
       yield* promiseHandler(() =>
         safeConfigAction({
-          io: args.io,
           env: args.env,
-          store: args.store,
+          io: args.io,
           options: { ...root, ...config },
+          store: args.store,
           task: () => {
             args.store.clear();
             return { reset: true };
           },
-        })
+        }),
       );
-    })
+    }),
   ).pipe(EffectCommand.withDescription("Clear all persisted config values."));
 
   return EffectCommand.make("config").pipe(
     EffectCommand.withDescription("Manage persisted CLI defaults."),
-    EffectCommand.withSubcommands([get, set, unset, list, reset])
+    EffectCommand.withSubcommands([get, set, unset, list, reset]),
   );
 };

@@ -1,13 +1,11 @@
 import { validateSchema } from "../core/http/validate-schema";
 import { UnexpectedResponseError } from "../errors";
 import { selectWidget } from "../parsers/select-widget";
-import {
-  exploreResponseSchema,
-  type ExploreRequest,
-  type ExploreWidget,
-} from "../schemas";
+import { exploreResponseSchema } from "../schemas";
+import type { ExploreRequest, ExploreWidget } from "../schemas";
 import { exploreEndpoint } from "./explore";
-import { type EndpointContext, resolveCommon } from "./shared";
+import { resolveCommon } from "./shared";
+import type { EndpointContext } from "./shared";
 
 type WidgetId = "TIMESERIES" | "GEO_MAP" | "RELATED_QUERIES" | "RELATED_TOPICS";
 
@@ -34,12 +32,12 @@ export const buildMultirangeExplorePayload = (args: {
   }
 
   return {
+    category: args.request.category ?? 0,
     comparisonItem: args.request.ranges.map((range) => ({
       keyword: args.request.keyword,
       time: range.time,
       ...(range.geo ? { geo: range.geo } : {}),
     })),
-    category: args.request.category ?? 0,
     property: args.request.property ?? "",
   };
 };
@@ -54,8 +52,8 @@ export const fetchExploreWidget = async (args: {
   const explore = await exploreEndpoint(args.ctx, args.request);
   return selectWidget({
     endpoint: args.endpoint,
-    widgets: explore.data.widgets,
     id: args.widgetId,
+    widgets: explore.data.widgets,
   });
 };
 
@@ -74,20 +72,20 @@ export const fetchRawExploreWidget = async (args: {
     path: "/trends/api/explore",
     query: {
       hl: common.hl,
-      tz: common.tz,
       req: JSON.stringify(args.payload),
+      tz: common.tz,
     },
     stripGooglePrefix: true,
   });
   const explore = validateSchema({
+    data: exploreJson,
     endpoint: args.responseEndpoint,
     schema: exploreResponseSchema,
-    data: exploreJson,
   });
 
   return selectWidget({
     endpoint: args.endpoint,
-    widgets: explore.widgets,
     id: args.widgetId,
+    widgets: explore.widgets,
   });
 };

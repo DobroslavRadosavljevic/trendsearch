@@ -1,6 +1,6 @@
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import path from "node:path";
 
 interface RunResult {
   stdout: string;
@@ -15,27 +15,23 @@ interface NpmPackEntry {
   filename?: string;
 }
 
-const repoRoot = resolve(import.meta.dir, "..");
+const repoRoot = path.resolve(import.meta.dir, "..");
 
-const readOutput = async (
-  stream: ReadableStream<Uint8Array> | number | undefined | null
+const readOutput = (
+  stream: ReadableStream<Uint8Array> | number | undefined | null,
 ): Promise<string> => {
   if (typeof stream === "number" || stream === null || stream === undefined) {
-    return "";
+    return Promise.resolve("");
   }
 
   return new Response(stream).text();
 };
 
-const run = async (
-  cmd: string,
-  args: string[],
-  cwd: string
-): Promise<RunResult> => {
+const run = async (cmd: string, args: string[], cwd: string): Promise<RunResult> => {
   const proc = Bun.spawn([cmd, ...args], {
     cwd,
-    stdout: "pipe",
     stderr: "pipe",
+    stdout: "pipe",
   });
 
   const [stdout, stderr, exitCode] = await Promise.all([
@@ -46,18 +42,18 @@ const run = async (
 
   if (exitCode !== 0) {
     throw new Error(
-      `Command failed (${cmd} ${args.join(" ")}): ${stderr || stdout || `exit code ${exitCode}`}`
+      `Command failed (${cmd} ${args.join(" ")}): ${stderr || stdout || `exit code ${exitCode}`}`,
     );
   }
 
-  return { stdout, stderr };
+  return { stderr, stdout };
 };
 
 const commandExists = (command: string): boolean => Bun.which(command) !== null;
 
 type NpmCommand = [string, ...string[]];
 
-const getNpmCommand = async (): Promise<NpmCommand> => {
+const getNpmCommand = (): NpmCommand => {
   if (commandExists("npm")) {
     return ["npm"];
   }
@@ -67,15 +63,11 @@ const getNpmCommand = async (): Promise<NpmCommand> => {
   }
 
   throw new Error(
-    "Unable to find npm. Install Node.js/npm, or install Bun so `bunx --bun npm` is available."
+    "Unable to find npm. Install Node.js/npm, or install Bun so `bunx --bun npm` is available.",
   );
 };
 
-const runNpm = async (
-  npmCommand: NpmCommand,
-  args: string[],
-  cwd: string
-): Promise<RunResult> => {
+const runNpm = (npmCommand: NpmCommand, args: string[], cwd: string): Promise<RunResult> => {
   const [command, ...prefixArgs] = npmCommand;
   return run(command, [...prefixArgs, ...args], cwd);
 };
@@ -86,46 +78,38 @@ const runWithNodeMajor = (
   npmCommand: NpmCommand,
   nodeMajor: number,
   nodeArgs: string[],
-  cwd: string
+  cwd: string,
 ) =>
   runNpm(
     npmCommand,
     ["exec", "--yes", `--package=node@${nodeMajor}`, "--", "node", ...nodeArgs],
-    cwd
+    cwd,
   );
 
 const main = async (): Promise<void> => {
-  const packageJsonPath = join(repoRoot, "package.json");
-  const packageJson = (await Bun.file(
-    packageJsonPath
-  ).json()) as PackageManifest;
+  const packageJsonPath = path.join(repoRoot, "package.json");
+  const packageJson = (await Bun.file(packageJsonPath).json()) as PackageManifest;
   const packageName = packageJson.name;
 
   if (!packageName) {
     throw new Error("package.json is missing a package name.");
   }
 
-  const npmCommand = await getNpmCommand();
-  const packResult = await runNpm(
-    npmCommand,
-    ["pack", "--json", "--dry-run=false"],
-    repoRoot
-  );
+  const npmCommand = getNpmCommand();
+  const packResult = await runNpm(npmCommand, ["pack", "--json", "--dry-run=false"], repoRoot);
   const packOutput = JSON.parse(packResult.stdout) as NpmPackEntry[];
   const tarballName = packOutput?.[0]?.filename;
 
   if (!tarballName) {
-    throw new Error(
-      "Could not determine tarball filename from `npm pack --json` output."
-    );
+    throw new Error("Could not determine tarball filename from `npm pack --json` output.");
   }
 
-  const tarballPath = join(repoRoot, tarballName);
-  const tempDir = await mkdtemp(join(tmpdir(), "trendsearch-consumer-"));
+  const tarballPath = path.join(repoRoot, tarballName);
+  const tempDir = await mkdtemp(path.join(tmpdir(), "trendsearch-consumer-"));
 
   try {
     await Bun.write(
-      join(tempDir, "package.json"),
+      path.join(tempDir, "package.json"),
       JSON.stringify(
         {
           name: "consumer-smoke",
@@ -133,38 +117,36 @@ const main = async (): Promise<void> => {
           type: "commonjs",
         },
         null,
-        2
-      )
+        2,
+      ),
     );
 
     await runNpm(
       npmCommand,
       ["install", "--no-audit", "--no-fund", "--dry-run=false", tarballPath],
-      tempDir
+      tempDir,
     );
 
-    const cliInputPath = join(tempDir, "cli-input.json");
-    await Bun.write(
-      cliInputPath,
-      `${JSON.stringify({ keyword: "typescript" }, null, 2)}\n`
-    );
+    const cliInputPath = path.join(tempDir, "cli-input.json");
+    await Bun.write(cliInputPath, `${JSON.stringify({ keyword: "typescript" }, null, 2)}\n`);
 
-    for (const nodeMajor of supportedNodeMajors) {
-      await runWithNodeMajor(
-        npmCommand,
-        nodeMajor,
-        [
-          "--input-type=module",
-          "-e",
-          `const mod = await import(${JSON.stringify(packageName)}); const required = ["createClient","autocomplete","explore","interestOverTime","interestByRegion","relatedQueries","relatedTopics","trendingNow","trendingArticles","experimental","schemas","EndpointUnavailableError","RateLimitError","SchemaValidationError","TransportError","UnexpectedResponseError","isEndpointUnavailableError","isRateLimitError","isSchemaValidationError","isTransportError","isUnexpectedResponseError","isTrendSearchError"]; for (const key of required) { if (!(key in mod)) throw new Error("Missing export: " + key); } if (typeof mod.createClient !== "function") throw new Error("Expected 'createClient' export to be a function."); const client = mod.createClient({ fetch: async () => new Response(JSON.stringify({ default: { topics: [] } })) }); const promise = client.autocomplete({ keyword: "typescript" }); if (!promise || typeof promise.then !== "function") throw new Error("Main createClient must expose Promise-returning endpoints."); await promise; const transport = new mod.TransportError({ message: "x", url: "https://example.test" }); if (transport._tag !== "TransportError" || transport.code !== "TRANSPORT_ERROR" || !mod.isTransportError(transport) || !mod.isTrendSearchError(transport)) throw new Error("Expected tagged transport error guards to work.");`,
-        ],
-        tempDir
-      );
+    await Promise.all(
+      supportedNodeMajors.map(async (nodeMajor) => {
+        await runWithNodeMajor(
+          npmCommand,
+          nodeMajor,
+          [
+            "--input-type=module",
+            "-e",
+            `const mod = await import(${JSON.stringify(packageName)}); const required = ["createClient","autocomplete","explore","interestOverTime","interestByRegion","relatedQueries","relatedTopics","trendingNow","trendingArticles","experimental","schemas","EndpointUnavailableError","RateLimitError","SchemaValidationError","TransportError","UnexpectedResponseError","isEndpointUnavailableError","isRateLimitError","isSchemaValidationError","isTransportError","isUnexpectedResponseError","isTrendSearchError"]; for (const key of required) { if (!(key in mod)) throw new Error("Missing export: " + key); } if (typeof mod.createClient !== "function") throw new Error("Expected 'createClient' export to be a function."); const client = mod.createClient({ fetch: async () => new Response(JSON.stringify({ default: { topics: [] } })) }); const promise = client.autocomplete({ keyword: "typescript" }); if (!promise || typeof promise.then !== "function") throw new Error("Main createClient must expose Promise-returning endpoints."); await promise; const transport = new mod.TransportError({ message: "x", url: "https://example.test" }); if (transport._tag !== "TransportError" || transport.code !== "TRANSPORT_ERROR" || !mod.isTransportError(transport) || !mod.isTrendSearchError(transport)) throw new Error("Expected tagged transport error guards to work.");`,
+          ],
+          tempDir,
+        );
 
-      const effectTypesPath = join(tempDir, "effect-types.ts");
-      await Bun.write(
-        effectTypesPath,
-        `
+        const effectTypesPath = path.join(tempDir, "effect-types.ts");
+        await Bun.write(
+          effectTypesPath,
+          `
 import { Effect } from "effect";
 import {
   createClient,
@@ -189,88 +171,89 @@ const serviceProgram = TrendSearch.use((service) =>
 
 void recovered;
 void serviceProgram;
-`
-      );
+`,
+        );
 
-      await runNpm(
-        npmCommand,
-        [
-          "exec",
-          "--yes",
-          "--package=typescript",
-          "--",
-          "tsc",
-          "--noEmit",
-          "--target",
-          "ES2022",
-          "--module",
-          "NodeNext",
-          "--moduleResolution",
-          "NodeNext",
-          "--strict",
-          "--skipLibCheck",
-          effectTypesPath,
-        ],
-        tempDir
-      );
+        await runNpm(
+          npmCommand,
+          [
+            "exec",
+            "--yes",
+            "--package=typescript",
+            "--",
+            "tsc",
+            "--noEmit",
+            "--target",
+            "ES2022",
+            "--module",
+            "NodeNext",
+            "--moduleResolution",
+            "NodeNext",
+            "--strict",
+            "--skipLibCheck",
+            effectTypesPath,
+          ],
+          tempDir,
+        );
 
-      await runWithNodeMajor(
-        npmCommand,
-        nodeMajor,
-        [
-          "--input-type=module",
-          "-e",
-          `const { Effect } = await import("effect"); const mod = await import(${JSON.stringify(`${packageName}/effect`)}); const required = ["createClient","createEffectClient","autocomplete","explore","interestOverTime","interestByRegion","relatedQueries","relatedTopics","trendingNow","trendingArticles","experimental","schemas","UnexpectedResponseError","isUnexpectedResponseError"]; for (const key of required) { if (!(key in mod)) throw new Error("Missing effect export: " + key); } const client = mod.createClient({ fetch: async () => new Response(JSON.stringify({ default: { topics: [] } })), rateLimit: { maxConcurrent: 1, minDelayMs: 0 }, retries: { maxRetries: 0 } }); const program = client.autocomplete({ keyword: "typescript" }); if (!program || typeof program.pipe !== "function") throw new Error("Effect createClient must expose Effect-returning endpoints."); const result = await Effect.runPromise(program); if (!Array.isArray(result.data.topics)) throw new Error("Expected Effect endpoint output envelope.");`,
-        ],
-        tempDir
-      );
+        await runWithNodeMajor(
+          npmCommand,
+          nodeMajor,
+          [
+            "--input-type=module",
+            "-e",
+            `const { Effect } = await import("effect"); const mod = await import(${JSON.stringify(`${packageName}/effect`)}); const required = ["createClient","createEffectClient","autocomplete","explore","interestOverTime","interestByRegion","relatedQueries","relatedTopics","trendingNow","trendingArticles","experimental","schemas","UnexpectedResponseError","isUnexpectedResponseError"]; for (const key of required) { if (!(key in mod)) throw new Error("Missing effect export: " + key); } const client = mod.createClient({ fetch: async () => new Response(JSON.stringify({ default: { topics: [] } })), rateLimit: { maxConcurrent: 1, minDelayMs: 0 }, retries: { maxRetries: 0 } }); const program = client.autocomplete({ keyword: "typescript" }); if (!program || typeof program.pipe !== "function") throw new Error("Effect createClient must expose Effect-returning endpoints."); const result = await Effect.runPromise(program); if (!Array.isArray(result.data.topics)) throw new Error("Expected Effect endpoint output envelope.");`,
+          ],
+          tempDir,
+        );
 
-      await runWithNodeMajor(
-        npmCommand,
-        nodeMajor,
-        [
-          "-e",
-          `try { require(${JSON.stringify(packageName)}); throw new Error("Expected require() to fail for ESM-only package."); } catch (error) { const allowed = new Set(["ERR_REQUIRE_ESM", "ERR_PACKAGE_PATH_NOT_EXPORTED"]); if (!allowed.has(error?.code)) throw error; }`,
-        ],
-        tempDir
-      );
+        await runWithNodeMajor(
+          npmCommand,
+          nodeMajor,
+          [
+            "-e",
+            `try { require(${JSON.stringify(packageName)}); throw new Error("Expected require() to fail for ESM-only package."); } catch (error) { const allowed = new Set(["ERR_REQUIRE_ESM", "ERR_PACKAGE_PATH_NOT_EXPORTED"]); if (!allowed.has(error?.code)) throw error; }`,
+          ],
+          tempDir,
+        );
 
-      await runWithNodeMajor(
-        npmCommand,
-        nodeMajor,
-        [
-          "-e",
-          `try { require(${JSON.stringify(`${packageName}/effect`)}); throw new Error("Expected require() to fail for ESM-only effect subpath."); } catch (error) { const allowed = new Set(["ERR_REQUIRE_ESM", "ERR_PACKAGE_PATH_NOT_EXPORTED"]); if (!allowed.has(error?.code)) throw error; }`,
-        ],
-        tempDir
-      );
+        await runWithNodeMajor(
+          npmCommand,
+          nodeMajor,
+          [
+            "-e",
+            `try { require(${JSON.stringify(`${packageName}/effect`)}); throw new Error("Expected require() to fail for ESM-only effect subpath."); } catch (error) { const allowed = new Set(["ERR_REQUIRE_ESM", "ERR_PACKAGE_PATH_NOT_EXPORTED"]); if (!allowed.has(error?.code)) throw error; }`,
+          ],
+          tempDir,
+        );
 
-      await runWithNodeMajor(
-        npmCommand,
-        nodeMajor,
-        [
-          "--input-type=module",
-          "-e",
-          `import { createRequire } from "node:module"; import { join, dirname } from "node:path"; import { spawnSync } from "node:child_process"; const require = createRequire(import.meta.url); const pkgPath = require.resolve(${JSON.stringify(`${packageName}/package.json`)}); const pkg = require(pkgPath); const binRel = typeof pkg.bin === "string" ? pkg.bin : pkg.bin?.trendsearch; if (!binRel) throw new Error("Missing trendsearch bin entry."); const binPath = join(dirname(pkgPath), binRel); const help = spawnSync(process.execPath, [binPath, "--help"], { encoding: "utf8" }); if (help.status !== 0) throw new Error("trendsearch --help failed: " + (help.stderr || help.stdout)); if (!help.stdout.toLowerCase().includes("usage")) throw new Error("Expected usage output from trendsearch --help.");`,
-        ],
-        tempDir
-      );
+        await runWithNodeMajor(
+          npmCommand,
+          nodeMajor,
+          [
+            "--input-type=module",
+            "-e",
+            `import { createRequire } from "node:module"; import { join, dirname } from "node:path"; import { spawnSync } from "node:child_process"; const require = createRequire(import.meta.url); const pkgPath = require.resolve(${JSON.stringify(`${packageName}/package.json`)}); const pkg = require(pkgPath); const binRel = typeof pkg.bin === "string" ? pkg.bin : pkg.bin?.trendsearch; if (!binRel) throw new Error("Missing trendsearch bin entry."); const binPath = join(dirname(pkgPath), binRel); const help = spawnSync(process.execPath, [binPath, "--help"], { encoding: "utf8" }); if (help.status !== 0) throw new Error("trendsearch --help failed: " + (help.stderr || help.stdout)); if (!help.stdout.toLowerCase().includes("usage")) throw new Error("Expected usage output from trendsearch --help.");`,
+          ],
+          tempDir,
+        );
 
-      await runWithNodeMajor(
-        npmCommand,
-        nodeMajor,
-        [
-          "--input-type=module",
-          "-e",
-          `import { createRequire } from "node:module"; import { join, dirname } from "node:path"; import { spawnSync } from "node:child_process"; const require = createRequire(import.meta.url); const pkgPath = require.resolve(${JSON.stringify(`${packageName}/package.json`)}); const pkg = require(pkgPath); const binRel = typeof pkg.bin === "string" ? pkg.bin : pkg.bin?.trendsearch; if (!binRel) throw new Error("Missing trendsearch bin entry."); const binPath = join(dirname(pkgPath), binRel); const result = spawnSync(process.execPath, [binPath, "autocomplete", "--input", ${JSON.stringify(cliInputPath)}, "--output", "json", "--no-spinner", "--base-url", "http://127.0.0.1:1", "--timeout-ms", "5", "--max-retries", "0"], { encoding: "utf8" }); if (result.status === 0) throw new Error("Expected transport failure for local mock endpoint."); const payload = JSON.parse(result.stdout || "{}"); if (payload.ok !== false) throw new Error("Expected JSON error envelope."); if (!payload.error || typeof payload.error.code !== "string") throw new Error("Missing structured error payload.");`,
-        ],
-        tempDir
-      );
-    }
+        await runWithNodeMajor(
+          npmCommand,
+          nodeMajor,
+          [
+            "--input-type=module",
+            "-e",
+            `import { createRequire } from "node:module"; import { join, dirname } from "node:path"; import { spawnSync } from "node:child_process"; const require = createRequire(import.meta.url); const pkgPath = require.resolve(${JSON.stringify(`${packageName}/package.json`)}); const pkg = require(pkgPath); const binRel = typeof pkg.bin === "string" ? pkg.bin : pkg.bin?.trendsearch; if (!binRel) throw new Error("Missing trendsearch bin entry."); const binPath = join(dirname(pkgPath), binRel); const result = spawnSync(process.execPath, [binPath, "autocomplete", "--input", ${JSON.stringify(cliInputPath)}, "--output", "json", "--no-spinner", "--base-url", "http://127.0.0.1:1", "--timeout-ms", "5", "--max-retries", "0"], { encoding: "utf8" }); if (result.status === 0) throw new Error("Expected transport failure for local mock endpoint."); const payload = JSON.parse(result.stdout || "{}"); if (payload.ok !== false) throw new Error("Expected JSON error envelope."); if (!payload.error || typeof payload.error.code !== "string") throw new Error("Missing structured error payload.");`,
+          ],
+          tempDir,
+        );
+      }),
+    );
 
     console.log("Consumer smoke test passed.");
   } finally {
-    await rm(tempDir, { recursive: true, force: true });
+    await rm(tempDir, { force: true, recursive: true });
     try {
       await Bun.file(tarballPath).delete();
     } catch {

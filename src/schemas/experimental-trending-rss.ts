@@ -4,29 +4,29 @@ import { Effect, Schema } from "effect";
 export const trendingRssRequestSchema = Schema.Struct({
   geo: Schema.NonEmptyString.pipe(
     Schema.optional,
-    Schema.withDecodingDefault(Effect.succeed("US"))
+    Schema.withDecodingDefault(Effect.succeed("US")),
   ),
 });
 
 /** News article item embedded inside one Google Trends RSS entry. */
 export const trendingRssNewsItemSchema = Schema.Struct({
-  title: Schema.NonEmptyString,
-  url: Schema.NonEmptyString,
-  source: Schema.optional(Schema.String),
   picture: Schema.optional(Schema.String),
   snippet: Schema.optional(Schema.String),
+  source: Schema.optional(Schema.String),
+  title: Schema.NonEmptyString,
+  url: Schema.NonEmptyString,
 });
 
 /** Normalized Google Trends RSS entry. */
 export const trendingRssItemSchema = Schema.Struct({
-  title: Schema.NonEmptyString,
   approxTraffic: Schema.optional(Schema.String),
   description: Schema.optional(Schema.String),
   link: Schema.optional(Schema.String),
-  pubDate: Schema.optional(Schema.String),
+  news: Schema.Array(trendingRssNewsItemSchema),
   picture: Schema.optional(Schema.String),
   pictureSource: Schema.optional(Schema.String),
-  news: Schema.Array(trendingRssNewsItemSchema),
+  pubDate: Schema.optional(Schema.String),
+  title: Schema.NonEmptyString,
 });
 
 /** Response payload returned by `experimental.trendingRss`. */

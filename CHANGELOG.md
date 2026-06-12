@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.1
+
+### Patch Changes
+
+- Update the development toolchain to the latest package versions and migrate Ultracite's Oxlint/Oxfmt setup to TypeScript configuration files.
+
 ## 0.2.0
 
 ### Minor Changes

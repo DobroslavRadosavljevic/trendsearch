@@ -20,14 +20,7 @@ const scenarios: {
     expectedMethod: "interestOverTime",
   },
   {
-    args: [
-      "interest-by-region",
-      "typescript",
-      "--geo",
-      "US",
-      "--resolution",
-      "REGION",
-    ],
+    args: ["interest-by-region", "typescript", "--geo", "US", "--resolution", "REGION"],
     expectedMethod: "interestByRegion",
   },
   {
@@ -77,13 +70,7 @@ const scenarios: {
     expectedMethod: "experimental.interestOverTimeMultirange",
   },
   {
-    args: [
-      "experimental",
-      "interest-over-time-csv",
-      "typescript",
-      "--geo",
-      "US",
-    ],
+    args: ["experimental", "interest-over-time-csv", "typescript", "--geo", "US"],
     expectedMethod: "experimental.interestOverTimeCsv",
   },
   {
@@ -120,51 +107,46 @@ const scenarios: {
 
 describe("cli command mapping", () => {
   it("routes every command to the expected client method", async () => {
-    for (const scenario of scenarios) {
-      let calledMethod = "";
-      let calledInput: unknown;
+    await Promise.all(
+      scenarios.map(async (scenario) => {
+        let calledMethod = "";
+        let calledInput: unknown;
 
-      const { io, stdout } = createMemoryIo();
-      const store = createMemoryStore();
-      const client = createMockClient({
-        onCall: async (method, input) => {
-          calledMethod = method;
-          calledInput = input;
-          return {
-            data: {
-              method,
-            },
-          };
-        },
-      });
+        const { io, stdout } = createMemoryIo();
+        const store = createMemoryStore();
+        const client = createMockClient({
+          onCall: (method, input) => {
+            calledMethod = method;
+            calledInput = input;
+            return {
+              data: {
+                method,
+              },
+            };
+          },
+        });
 
-      const exitCode = await runCli({
-        argv: [
-          "node",
-          "trendsearch",
-          ...scenario.args,
-          "--output",
-          "json",
-          "--no-spinner",
-        ],
-        io,
-        env: {},
-        configStore: store,
-        createClient: () => client,
-      });
+        const exitCode = await runCli({
+          argv: ["node", "trendsearch", ...scenario.args, "--output", "json", "--no-spinner"],
+          configStore: store,
+          createClient: () => client,
+          env: {},
+          io,
+        });
 
-      expect(exitCode).toBe(0);
-      expect(calledMethod).toBe(scenario.expectedMethod);
-      expect(calledInput).toBeDefined();
+        expect(exitCode).toBe(0);
+        expect(calledMethod).toBe(scenario.expectedMethod);
+        expect(calledInput).toBeDefined();
 
-      const payload = JSON.parse(stdout.read()) as {
-        ok: boolean;
-        endpoint: string;
-      };
+        const payload = JSON.parse(stdout.read()) as {
+          ok: boolean;
+          endpoint: string;
+        };
 
-      expect(payload.ok).toBe(true);
-      expect(payload.endpoint).toBe(scenario.expectedMethod);
-    }
+        expect(payload.ok).toBe(true);
+        expect(payload.endpoint).toBe(scenario.expectedMethod);
+      }),
+    );
   });
 
   it("accepts shared flags before the leaf command", async () => {
@@ -173,7 +155,7 @@ describe("cli command mapping", () => {
     const { io, stdout } = createMemoryIo();
     const store = createMemoryStore();
     const client = createMockClient({
-      onCall: async (method) => {
+      onCall: (method) => {
         calledMethod = method;
         return { data: { method } };
       },
@@ -189,17 +171,17 @@ describe("cli command mapping", () => {
         "autocomplete",
         "typescript",
       ],
-      io,
-      env: {},
       configStore: store,
       createClient: () => client,
+      env: {},
+      io,
     });
 
     expect(exitCode).toBe(0);
     expect(calledMethod).toBe("autocomplete");
     expect(JSON.parse(stdout.read())).toMatchObject({
-      ok: true,
       endpoint: "autocomplete",
+      ok: true,
     });
   });
 
@@ -209,7 +191,7 @@ describe("cli command mapping", () => {
     const { io } = createMemoryIo();
     const store = createMemoryStore();
     const client = createMockClient({
-      onCall: async (_method, input) => {
+      onCall: (_method, input) => {
         calledInput = input;
         return { data: {} };
       },
@@ -226,10 +208,10 @@ describe("cli command mapping", () => {
         "json",
         "--no-spinner",
       ],
-      io,
-      env: {},
       configStore: store,
       createClient: () => client,
+      env: {},
+      io,
     });
 
     expect(exitCode).toBe(0);
@@ -243,7 +225,7 @@ describe("cli command mapping", () => {
 
     const { io } = createMemoryIo();
     const client = createMockClient({
-      onCall: async (_method, input) => {
+      onCall: (_method, input) => {
         calledInput = input;
         return { data: {} };
       },
@@ -261,16 +243,16 @@ describe("cli command mapping", () => {
         "json",
         "--no-spinner",
       ],
-      io,
-      env: {},
       configStore: createMemoryStore(),
       createClient: () => client,
+      env: {},
+      io,
     });
 
     expect(exitCode).toBe(0);
     expect(calledInput).toMatchObject({
-      keywords: ["typescript"],
       geo: ["US", "CA"],
+      keywords: ["typescript"],
     });
   });
 
@@ -279,7 +261,7 @@ describe("cli command mapping", () => {
 
     const { io } = createMemoryIo();
     const client = createMockClient({
-      onCall: async (_method, input) => {
+      onCall: (_method, input) => {
         calledInput = input;
         return { data: { items: [] } };
       },
@@ -297,10 +279,10 @@ describe("cli command mapping", () => {
         "json",
         "--no-spinner",
       ],
-      io,
-      env: {},
       configStore: createMemoryStore(),
       createClient: () => client,
+      env: {},
+      io,
     });
 
     expect(exitCode).toBe(0);
@@ -312,7 +294,7 @@ describe("cli command mapping", () => {
 
     const { io } = createMemoryIo();
     const client = createMockClient({
-      onCall: async (_method, input) => {
+      onCall: (_method, input) => {
         calledInput = input;
         return { data: { articles: [] } };
       },
@@ -331,16 +313,16 @@ describe("cli command mapping", () => {
         "json",
         "--no-spinner",
       ],
-      io,
-      env: {},
       configStore: createMemoryStore(),
       createClient: () => client,
+      env: {},
+      io,
     });
 
     expect(exitCode).toBe(0);
     expect(calledInput).toEqual({
-      articleKeys: [[1, "en", "US"]],
       articleCount: 2,
+      articleKeys: [[1, "en", "US"]],
     });
   });
 });

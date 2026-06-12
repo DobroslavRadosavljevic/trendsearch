@@ -11,10 +11,10 @@ export const endpointManifest: EndpointCommandDefinition[] = [
 
 /** Finds a command definition by its CLI path segments. */
 export const findEndpointDefinitionByPath = (
-  path: string[]
+  path: string[],
 ): EndpointCommandDefinition | undefined =>
   endpointManifest.find(
     (item) =>
       item.path.length === path.length &&
-      item.path.every((segment, index) => segment === path[index])
+      item.path.every((segment, index) => segment === path[index]),
   );

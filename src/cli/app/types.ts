@@ -1,9 +1,6 @@
 import type { Command as EffectCommand } from "effect/unstable/cli";
 
-import type {
-  CreateClientConfig,
-  TrendSearchClient,
-} from "../../client/public-types";
+import type { CreateClientConfig, TrendSearchClient } from "../../client/public-types";
 import type { CliConfigStore } from "../config";
 import type { CliIo } from "../output";
 
@@ -31,10 +28,4 @@ export type TrendsearchCommand = EffectCommand.Command<
 >;
 
 /** Lazily resolves the root command shared flags inside subcommand handlers. */
-export type RootCommand = EffectCommand.Command<
-  "trendsearch",
-  unknown,
-  unknown,
-  unknown,
-  never
->;
+export type RootCommand = EffectCommand.Command<"trendsearch", unknown, unknown, unknown, never>;

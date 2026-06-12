@@ -43,12 +43,10 @@ export interface ErrorEnvelope {
 
 const serializeJson = (value: unknown): string => `${JSON.stringify(value)}\n`;
 
-const serializePretty = (value: unknown): string =>
-  `${JSON.stringify(value, null, 2)}\n`;
+const serializePretty = (value: unknown): string => `${JSON.stringify(value, null, 2)}\n`;
 
 /** Returns true when stdout can receive interactive pretty output. */
-export const isInteractiveStdout = (io: CliIo): boolean =>
-  io.stdout.isTTY === true;
+export const isInteractiveStdout = (io: CliIo): boolean => io.stdout.isTTY === true;
 
 /** Writes endpoint success output in pretty, JSON, or JSONL mode. */
 export const writeSuccessEnvelope = (args: {
@@ -73,9 +71,7 @@ export const writeErrorEnvelope = (args: {
   if (args.mode === "pretty") {
     const body = [
       `[${args.error.code}] ${args.error.message}`,
-      args.error.details
-        ? `details: ${JSON.stringify(args.error.details, null, 2)}`
-        : "",
+      args.error.details ? `details: ${JSON.stringify(args.error.details, null, 2)}` : "",
     ]
       .filter((line) => line.length > 0)
       .join("\n");
@@ -85,13 +81,13 @@ export const writeErrorEnvelope = (args: {
   }
 
   const payload: ErrorEnvelope = {
-    ok: false,
     error: {
       code: args.error.code,
-      message: args.error.message,
       details: args.error.details,
       exitCode: args.error.exitCode,
+      message: args.error.message,
     },
+    ok: false,
   };
 
   args.io.stdout.write(serializeJson(payload));
@@ -132,10 +128,7 @@ interface SpinnerHandle {
 const spinnerFrames = ["-", "\\", "|", "/"];
 
 /** Creates an stderr spinner that is silent for non-interactive output. */
-export const createStderrSpinner = (args: {
-  io: CliIo;
-  enabled: boolean;
-}): SpinnerHandle => {
+export const createStderrSpinner = (args: { io: CliIo; enabled: boolean }): SpinnerHandle => {
   let frame = 0;
   let message = "";
   let timer: ReturnType<typeof setInterval> | undefined;
@@ -160,6 +153,14 @@ export const createStderrSpinner = (args: {
   };
 
   return {
+    fail(text) {
+      clear();
+      if (!interactive) {
+        return;
+      }
+
+      args.io.stderr.write(`\rERR ${text}\n`);
+    },
     start(text) {
       message = text;
 
@@ -177,14 +178,6 @@ export const createStderrSpinner = (args: {
       }
 
       args.io.stderr.write(`\rOK ${text}\n`);
-    },
-    fail(text) {
-      clear();
-      if (!interactive) {
-        return;
-      }
-
-      args.io.stderr.write(`\rERR ${text}\n`);
     },
   };
 };

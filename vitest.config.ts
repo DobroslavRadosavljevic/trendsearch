@@ -5,10 +5,10 @@ export default defineConfig({
     environment: "node",
     exclude: ["node_modules/**", "dist/**", ".temp/**"],
     include: ["tests/**/*.test.ts"],
-    setupFiles: ["./vitest.setup.ts"],
-    testTimeout: 10_000,
     sequence: {
       concurrent: false,
     },
+    setupFiles: ["./vitest.setup.ts"],
+    testTimeout: 10_000,
   },
 });

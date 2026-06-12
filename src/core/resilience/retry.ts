@@ -48,7 +48,7 @@ export const runWithRetryEffect = <T, E>(args: {
   policy: RetryPolicy;
   shouldRetry: (error: E) => RetryDecision;
 }): Effect.Effect<T, E> =>
-  Effect.gen(function* runWithRetryEffect() {
+  Effect.gen(function* retryLoop() {
     const maxRetries = Math.max(0, args.policy.maxRetries);
     const baseDelayMs = Math.max(0, args.policy.baseDelayMs);
     const maxDelayMs = Math.max(baseDelayMs, args.policy.maxDelayMs);
@@ -95,11 +95,11 @@ export const runWithRetry = <T>(args: {
 }): Promise<T> =>
   Effect.runPromise(
     runWithRetryEffect({
-      task: Effect.tryPromise({
-        try: args.task,
-        catch: (error) => error,
-      }),
       policy: args.policy,
       shouldRetry: args.shouldRetry,
-    })
+      task: Effect.tryPromise({
+        catch: (error) => error,
+        try: args.task,
+      }),
+    }),
   );

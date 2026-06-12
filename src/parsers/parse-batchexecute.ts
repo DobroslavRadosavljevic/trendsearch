@@ -41,17 +41,15 @@ const parseFrameRow = (row: unknown): BatchexecuteFrame | null => {
   }
 
   return {
-    rpcId: rpcCandidate,
-    payloadText,
     payload,
+    payloadText,
     raw: row,
+    rpcId: rpcCandidate,
   };
 };
 
 /** Parses all valid RPC frames from a batchexecute response body. */
-export const parseBatchexecute = (
-  responseText: string
-): BatchexecuteFrame[] => {
+export const parseBatchexecute = (responseText: string): BatchexecuteFrame[] => {
   const stripped = stripGooglePrefix(responseText);
   const frames: BatchexecuteFrame[] = [];
 

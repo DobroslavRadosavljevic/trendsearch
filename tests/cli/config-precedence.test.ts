@@ -1,7 +1,7 @@
 import { describe, expect, it } from "@effect/vitest";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import path from "node:path";
 
 import {
   createCliConfigStore,
@@ -21,16 +21,16 @@ describe("cli config precedence", () => {
     });
 
     const resolved = resolveGlobalOptions({
-      flags: {
-        output: "json",
-      },
       env: {
         TRENDSEARCH_OUTPUT: "jsonl",
         TRENDSEARCH_SPINNER: "false",
         TRENDSEARCH_TIMEOUT_MS: "2000",
       },
-      store,
+      flags: {
+        output: "json",
+      },
       stdoutIsTty: true,
+      store,
     });
 
     expect(resolved.output).toBe("json");
@@ -40,10 +40,10 @@ describe("cli config precedence", () => {
 
   it("falls back to non-tty default output=json", () => {
     const resolved = resolveGlobalOptions({
-      flags: {},
       env: {},
-      store: createMemoryStore(),
+      flags: {},
       stdoutIsTty: false,
+      store: createMemoryStore(),
     });
 
     expect(resolved.output).toBe("json");
@@ -52,21 +52,21 @@ describe("cli config precedence", () => {
 
   it("maps resolved options to createClient config", () => {
     const resolved = resolveGlobalOptions({
+      env: {},
       flags: {
         baseUrl: "https://example.com",
-        timeoutMs: 800,
         hl: "en-US",
-        tz: 120,
+        maxConcurrent: 2,
         maxRetries: 3,
+        minDelayMs: 250,
         retryBaseDelayMs: 100,
         retryMaxDelayMs: 500,
-        maxConcurrent: 2,
-        minDelayMs: 250,
+        timeoutMs: 800,
+        tz: 120,
         userAgent: "trendsearch-test",
       },
-      env: {},
-      store: createMemoryStore(),
       stdoutIsTty: false,
+      store: createMemoryStore(),
     });
 
     const config = toCreateClientConfig(resolved);
@@ -84,7 +84,7 @@ describe("cli config precedence", () => {
   });
 
   it("persists, deletes, and clears JSON config values on disk", async () => {
-    const dir = await mkdtemp(join(tmpdir(), "trendsearch-config-"));
+    const dir = await mkdtemp(path.join(tmpdir(), "trendsearch-config-"));
 
     try {
       const first = createCliConfigStore({ cwd: dir });
@@ -108,24 +108,18 @@ describe("cli config precedence", () => {
   });
 
   it("normalizes persisted config values before storing", () => {
-    expect(
-      normalizeStoredConfigValue({ key: "timeoutMs", value: "1000" })
-    ).toBe(1000);
-    expect(normalizeStoredConfigValue({ key: "spinner", value: "false" })).toBe(
-      false
-    );
-    expect(normalizeStoredConfigValue({ key: "output", value: "jsonl" })).toBe(
-      "jsonl"
-    );
+    expect(normalizeStoredConfigValue({ key: "timeoutMs", value: "1000" })).toBe(1000);
+    expect(normalizeStoredConfigValue({ key: "spinner", value: "false" })).toBe(false);
+    expect(normalizeStoredConfigValue({ key: "output", value: "jsonl" })).toBe("jsonl");
   });
 
   it("rejects invalid persisted config values", () => {
-    expect(() =>
-      normalizeStoredConfigValue({ key: "output", value: "bad" })
-    ).toThrow("Invalid config value");
-    expect(() =>
-      normalizeStoredConfigValue({ key: "unknown", value: "x" })
-    ).toThrow("Unsupported config key");
+    expect(() => normalizeStoredConfigValue({ key: "output", value: "bad" })).toThrow(
+      "Invalid config value",
+    );
+    expect(() => normalizeStoredConfigValue({ key: "unknown", value: "x" })).toThrow(
+      "Unsupported config key",
+    );
   });
 
   it("rejects invalid config set commands", async () => {
@@ -133,28 +127,19 @@ describe("cli config precedence", () => {
     const store = createMemoryStore();
 
     const exitCode = await runCli({
-      argv: [
-        "node",
-        "trendsearch",
-        "config",
-        "set",
-        "output",
-        "bad",
-        "--output",
-        "json",
-      ],
-      io,
-      env: {},
+      argv: ["node", "trendsearch", "config", "set", "output", "bad", "--output", "json"],
       configStore: store,
+      env: {},
+      io,
     });
 
     expect(exitCode).toBe(2);
     expect(store.get("output")).toBeUndefined();
     expect(JSON.parse(stdout.read())).toMatchObject({
-      ok: false,
       error: {
         code: "USAGE_ERROR",
       },
+      ok: false,
     });
   });
 });

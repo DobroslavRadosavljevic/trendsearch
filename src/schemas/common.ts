@@ -1,19 +1,8 @@
 import { Schema } from "effect";
 
-export const googlePropertySchema = Schema.Literals([
-  "",
-  "images",
-  "news",
-  "youtube",
-  "froogle",
-]);
+export const googlePropertySchema = Schema.Literals(["", "images", "news", "youtube", "froogle"]);
 
-export const resolutionSchema = Schema.Literals([
-  "COUNTRY",
-  "REGION",
-  "CITY",
-  "DMA",
-]);
+export const resolutionSchema = Schema.Literals(["COUNTRY", "REGION", "CITY", "DMA"]);
 
 export const localeSchema = Schema.String.check(Schema.isMinLength(2));
 
@@ -30,13 +19,13 @@ export const topicSchema = Schema.Struct({
 
 export const exploreWidgetSchema = Schema.StructWithRest(
   Schema.Struct({
-    request: Schema.optional(Schema.Record(Schema.String, Schema.Unknown)),
-    token: Schema.optional(Schema.String),
     id: Schema.String,
+    request: Schema.optional(Schema.Record(Schema.String, Schema.Unknown)),
     title: Schema.optional(Schema.String),
+    token: Schema.optional(Schema.String),
     type: Schema.optional(Schema.String),
   }),
-  [Schema.Record(Schema.String, Schema.Unknown)]
+  [Schema.Record(Schema.String, Schema.Unknown)],
 );
 
 export type GoogleProperty = typeof googlePropertySchema.Type;

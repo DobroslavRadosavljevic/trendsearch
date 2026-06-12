@@ -6,17 +6,15 @@ export const interestOverTimeRequestSchema = exploreRequestSchema;
 
 export const interestOverTimePointSchema = Schema.StructWithRest(
   Schema.Struct({
-    time: Schema.String,
-    formattedTime: Schema.optional(Schema.String),
     formattedAxisTime: Schema.optional(Schema.String),
-    value: Schema.Array(Schema.Number),
-    formattedValue: Schema.optional(
-      Schema.Array(Schema.Union([Schema.String, Schema.Number]))
-    ),
+    formattedTime: Schema.optional(Schema.String),
+    formattedValue: Schema.optional(Schema.Array(Schema.Union([Schema.String, Schema.Number]))),
     hasData: Schema.optional(Schema.Array(Schema.Boolean)),
     isPartial: Schema.optional(Schema.Union([Schema.Boolean, Schema.String])),
+    time: Schema.String,
+    value: Schema.Array(Schema.Number),
   }),
-  [Schema.Record(Schema.String, Schema.Unknown)]
+  [Schema.Record(Schema.String, Schema.Unknown)],
 );
 
 export const interestOverTimeResponseSchema = Schema.StructWithRest(
@@ -25,10 +23,9 @@ export const interestOverTimeResponseSchema = Schema.StructWithRest(
       timelineData: Schema.Array(interestOverTimePointSchema),
     }),
   }),
-  [Schema.Record(Schema.String, Schema.Unknown)]
+  [Schema.Record(Schema.String, Schema.Unknown)],
 );
 
 export type InterestOverTimeRequest = typeof interestOverTimeRequestSchema.Type;
 export type InterestOverTimePoint = typeof interestOverTimePointSchema.Type;
-export type InterestOverTimeResponse =
-  typeof interestOverTimeResponseSchema.Type;
+export type InterestOverTimeResponse = typeof interestOverTimeResponseSchema.Type;

@@ -27,11 +27,7 @@ export {
   TransportError,
   UnexpectedResponseError,
 } from "./errors";
-export type {
-  TrendSearchError,
-  TrendSearchErrorCode,
-  TrendSearchErrorTag,
-} from "./errors";
+export type { TrendSearchError, TrendSearchErrorCode, TrendSearchErrorTag } from "./errors";
 export { schemas } from "./schemas";
 export type {
   ArticleKey,

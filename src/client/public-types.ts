@@ -49,12 +49,9 @@ export interface RateLimitConfig {
  */
 export interface CookieStore {
   /** Returns the `Cookie` header value for a request URL, if any. */
-  getCookieHeader(url: string): Promise<string | undefined>;
+  getCookieHeader: (url: string) => Promise<string | undefined>;
   /** Stores one or more upstream `Set-Cookie` headers for a response URL. */
-  setCookieHeaders(
-    url: string,
-    setCookieHeaders: readonly string[]
-  ): Promise<void>;
+  setCookieHeaders: (url: string, setCookieHeaders: readonly string[]) => Promise<void>;
 }
 
 /** Input passed to a proxy hook before the request is sent. */
@@ -79,9 +76,7 @@ export interface ProxyHookOutput {
  * Use this for proxying, custom agents, request signing, diagnostics, or other
  * transport integrations that must see the final URL and init object.
  */
-export type ProxyHook = (
-  input: ProxyHookInput
-) => ProxyHookOutput | Promise<ProxyHookOutput>;
+export type ProxyHook = (input: ProxyHookInput) => ProxyHookOutput | Promise<ProxyHookOutput>;
 
 /** Configuration accepted by {@link createClient}. */
 export interface CreateClientConfig {
@@ -137,7 +132,7 @@ export interface TrendSearchClient {
   /** Search Google Trends topics matching a keyword prefix. */
   autocomplete: (
     input: { keyword: string; hl?: string; tz?: number },
-    options?: EndpointDebugOptions
+    options?: EndpointDebugOptions,
   ) => Promise<EndpointOutput<{ topics: readonly Topic[] }>>;
   /** Fetch explore widgets and comparison metadata for one or more keywords. */
   explore: (
@@ -150,7 +145,7 @@ export interface TrendSearchClient {
       hl?: string;
       tz?: number;
     },
-    options?: EndpointDebugOptions
+    options?: EndpointDebugOptions,
   ) => Promise<
     EndpointOutput<{
       widgets: readonly ExploreWidget[];
@@ -172,7 +167,7 @@ export interface TrendSearchClient {
       hl?: string;
       tz?: number;
     },
-    options?: EndpointDebugOptions
+    options?: EndpointDebugOptions,
   ) => Promise<EndpointOutput<{ timeline: readonly InterestOverTimePoint[] }>>;
   /** Fetch geographic interest data for the selected keywords. */
   interestByRegion: (
@@ -186,7 +181,7 @@ export interface TrendSearchClient {
       hl?: string;
       tz?: number;
     },
-    options?: EndpointDebugOptions
+    options?: EndpointDebugOptions,
   ) => Promise<EndpointOutput<{ regions: readonly GeoMapData[] }>>;
   /** Fetch top and rising related search queries. */
   relatedQueries: (
@@ -199,7 +194,7 @@ export interface TrendSearchClient {
       hl?: string;
       tz?: number;
     },
-    options?: EndpointDebugOptions
+    options?: EndpointDebugOptions,
   ) => Promise<
     EndpointOutput<{
       top: readonly RelatedQueryItem[];
@@ -217,7 +212,7 @@ export interface TrendSearchClient {
       hl?: string;
       tz?: number;
     },
-    options?: EndpointDebugOptions
+    options?: EndpointDebugOptions,
   ) => Promise<
     EndpointOutput<{
       top: readonly RelatedTopicItem[];
@@ -227,7 +222,7 @@ export interface TrendSearchClient {
   /** Fetch current trending searches from the newer Trends UI RPC route. */
   trendingNow: (
     input: { geo?: string; language?: string; hours?: 4 | 24 | 48 | 168 },
-    options?: EndpointDebugOptions
+    options?: EndpointDebugOptions,
   ) => Promise<EndpointOutput<{ items: readonly TrendingNowItem[] }>>;
   /** Fetch articles for article keys returned by `trendingNow`. */
   trendingArticles: (
@@ -235,14 +230,14 @@ export interface TrendSearchClient {
       articleKeys: readonly (readonly [number, string, string])[];
       articleCount?: number;
     },
-    options?: EndpointDebugOptions
+    options?: EndpointDebugOptions,
   ) => Promise<EndpointOutput<{ articles: readonly TrendingArticleItem[] }>>;
   /** Experimental and undocumented endpoint wrappers. */
   experimental: {
     /** Experimental alias for root `trendingNow`. */
     trendingNow: (
       input: { geo?: string; language?: string; hours?: 4 | 24 | 48 | 168 },
-      options?: EndpointDebugOptions
+      options?: EndpointDebugOptions,
     ) => Promise<EndpointOutput<{ items: readonly TrendingNowItem[] }>>;
     /** Experimental alias for root `trendingArticles`. */
     trendingArticles: (
@@ -250,22 +245,22 @@ export interface TrendSearchClient {
         articleKeys: readonly (readonly [number, string, string])[];
         articleCount?: number;
       },
-      options?: EndpointDebugOptions
+      options?: EndpointDebugOptions,
     ) => Promise<EndpointOutput<{ articles: readonly TrendingArticleItem[] }>>;
     /** Fetch current Google Trends RSS entries for a geography. */
     trendingRss: (
       input?: { geo?: string },
-      options?: EndpointDebugOptions
+      options?: EndpointDebugOptions,
     ) => Promise<EndpointOutput<{ items: readonly TrendingRssItem[] }, string>>;
     /** Fetch the Google Trends geography picker tree. */
     geoPicker: (
       input?: { hl?: string },
-      options?: EndpointDebugOptions
+      options?: EndpointDebugOptions,
     ) => Promise<EndpointOutput<{ items: GeoPickerResponse }>>;
     /** Fetch the Google Trends category picker tree. */
     categoryPicker: (
       input?: { hl?: string },
-      options?: EndpointDebugOptions
+      options?: EndpointDebugOptions,
     ) => Promise<EndpointOutput<{ items: CategoryPickerResponse }>>;
     /** Fetch multi-range interest-over-time data. */
     interestOverTimeMultirange: (
@@ -277,7 +272,7 @@ export interface TrendSearchClient {
         hl?: string;
         tz?: number;
       },
-      options?: EndpointDebugOptions
+      options?: EndpointDebugOptions,
     ) => Promise<
       EndpointOutput<{
         timeline: readonly InterestOverTimeMultirangePoint[];
@@ -294,7 +289,7 @@ export interface TrendSearchClient {
         hl?: string;
         tz?: number;
       },
-      options?: EndpointDebugOptions
+      options?: EndpointDebugOptions,
     ) => Promise<EndpointOutput<{ csv: string; contentType?: string }>>;
     /** Fetch raw CSV for the multi-range interest-over-time widget. */
     interestOverTimeMultirangeCsv: (
@@ -306,7 +301,7 @@ export interface TrendSearchClient {
         hl?: string;
         tz?: number;
       },
-      options?: EndpointDebugOptions
+      options?: EndpointDebugOptions,
     ) => Promise<EndpointOutput<{ csv: string; contentType?: string }>>;
     /** Fetch raw CSV for the interest-by-region widget. */
     interestByRegionCsv: (
@@ -320,7 +315,7 @@ export interface TrendSearchClient {
         hl?: string;
         tz?: number;
       },
-      options?: EndpointDebugOptions
+      options?: EndpointDebugOptions,
     ) => Promise<EndpointOutput<{ csv: string; contentType?: string }>>;
     /** Fetch raw CSV for related queries. */
     relatedQueriesCsv: (
@@ -333,7 +328,7 @@ export interface TrendSearchClient {
         hl?: string;
         tz?: number;
       },
-      options?: EndpointDebugOptions
+      options?: EndpointDebugOptions,
     ) => Promise<EndpointOutput<{ csv: string; contentType?: string }>>;
     /** Fetch raw CSV for related topics. */
     relatedTopicsCsv: (
@@ -346,7 +341,7 @@ export interface TrendSearchClient {
         hl?: string;
         tz?: number;
       },
-      options?: EndpointDebugOptions
+      options?: EndpointDebugOptions,
     ) => Promise<EndpointOutput<{ csv: string; contentType?: string }>>;
   };
 }

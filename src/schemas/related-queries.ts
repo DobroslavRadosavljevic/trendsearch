@@ -6,20 +6,20 @@ export const relatedQueriesRequestSchema = exploreRequestSchema;
 
 export const relatedQueryItemSchema = Schema.StructWithRest(
   Schema.Struct({
-    query: Schema.String,
-    value: Schema.Number,
     formattedValue: Schema.optional(Schema.String),
     hasData: Schema.optional(Schema.Boolean),
     link: Schema.optional(Schema.String),
+    query: Schema.String,
+    value: Schema.Number,
   }),
-  [Schema.Record(Schema.String, Schema.Unknown)]
+  [Schema.Record(Schema.String, Schema.Unknown)],
 );
 
 const rankedQueryListSchema = Schema.StructWithRest(
   Schema.Struct({
     rankedKeyword: Schema.Array(relatedQueryItemSchema),
   }),
-  [Schema.Record(Schema.String, Schema.Unknown)]
+  [Schema.Record(Schema.String, Schema.Unknown)],
 );
 
 export const relatedQueriesResponseSchema = Schema.StructWithRest(
@@ -28,7 +28,7 @@ export const relatedQueriesResponseSchema = Schema.StructWithRest(
       rankedList: Schema.Array(rankedQueryListSchema),
     }),
   }),
-  [Schema.Record(Schema.String, Schema.Unknown)]
+  [Schema.Record(Schema.String, Schema.Unknown)],
 );
 
 export type RelatedQueriesRequest = typeof relatedQueriesRequestSchema.Type;

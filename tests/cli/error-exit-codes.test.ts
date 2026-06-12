@@ -14,21 +14,14 @@ describe("cli exit codes", () => {
     const { io, stdout } = createMemoryIo({ stdoutIsTTY: false });
 
     const exitCode = await runCli({
-      argv: [
-        "node",
-        "trendsearch",
-        "autocomplete",
-        "--output",
-        "json",
-        "--no-spinner",
-      ],
-      io,
-      env: {},
+      argv: ["node", "trendsearch", "autocomplete", "--output", "json", "--no-spinner"],
       configStore: createMemoryStore(),
       createClient: () =>
         createMockClient({
-          onCall: async () => ({ data: {} }),
+          onCall: () => ({ data: {} }),
         }),
+      env: {},
+      io,
     });
 
     expect(exitCode).toBe(2);
@@ -49,11 +42,11 @@ describe("cli exit codes", () => {
   it("returns 3 for endpoint unavailable", async () => {
     const { io, stdout } = createMemoryIo({ stdoutIsTTY: false });
     const client = createMockClient({
-      onCall: async () => {
+      onCall: () => {
         throw new EndpointUnavailableError({
           endpoint: "autocomplete",
-          status: 404,
           replacements: ["trendingNow"],
+          status: 404,
         });
       },
     });
@@ -68,10 +61,10 @@ describe("cli exit codes", () => {
         "json",
         "--no-spinner",
       ],
-      io,
-      env: {},
       configStore: createMemoryStore(),
       createClient: () => client,
+      env: {},
+      io,
     });
 
     expect(exitCode).toBe(3);
@@ -88,11 +81,11 @@ describe("cli exit codes", () => {
   it("returns 4 for rate limit errors", async () => {
     const { io, stdout } = createMemoryIo({ stdoutIsTTY: false });
     const client = createMockClient({
-      onCall: async () => {
+      onCall: () => {
         throw new RateLimitError({
           message: "Rate limited",
-          url: "https://trends.google.com",
           status: 429,
+          url: "https://trends.google.com",
         });
       },
     });
@@ -107,10 +100,10 @@ describe("cli exit codes", () => {
         "json",
         "--no-spinner",
       ],
-      io,
-      env: {},
       configStore: createMemoryStore(),
       createClient: () => client,
+      env: {},
+      io,
     });
 
     expect(exitCode).toBe(4);
@@ -127,11 +120,11 @@ describe("cli exit codes", () => {
   it("returns 5 for transport errors", async () => {
     const { io, stdout } = createMemoryIo({ stdoutIsTTY: false });
     const client = createMockClient({
-      onCall: async () => {
+      onCall: () => {
         throw new TransportError({
           message: "transport failure",
-          url: "https://trends.google.com",
           status: 500,
+          url: "https://trends.google.com",
         });
       },
     });
@@ -146,10 +139,10 @@ describe("cli exit codes", () => {
         "json",
         "--no-spinner",
       ],
-      io,
-      env: {},
       configStore: createMemoryStore(),
       createClient: () => client,
+      env: {},
+      io,
     });
 
     expect(exitCode).toBe(5);
@@ -166,7 +159,7 @@ describe("cli exit codes", () => {
   it("returns 6 for schema validation errors", async () => {
     const { io, stdout } = createMemoryIo({ stdoutIsTTY: false });
     const client = createMockClient({
-      onCall: async () => {
+      onCall: () => {
         throw new SchemaValidationError({
           endpoint: "autocomplete.response",
           issues: ["Missing topics"],
@@ -184,10 +177,10 @@ describe("cli exit codes", () => {
         "json",
         "--no-spinner",
       ],
-      io,
-      env: {},
       configStore: createMemoryStore(),
       createClient: () => client,
+      env: {},
+      io,
     });
 
     expect(exitCode).toBe(6);

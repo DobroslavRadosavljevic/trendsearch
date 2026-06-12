@@ -1,7 +1,7 @@
 import { Effect } from "effect";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
-import { dirname, join } from "node:path";
+import nodePath from "node:path";
 
 import type { CreateClientConfig } from "../client/public-types";
 import type { OutputMode } from "./output";
@@ -22,8 +22,8 @@ export interface CreateCliConfigStoreOptions {
 
 const configFilePath = (cwd?: string): string =>
   cwd
-    ? join(cwd, "cli.json")
-    : join(homedir(), ".config", "trendsearch", "cli.json");
+    ? nodePath.join(cwd, "cli.json")
+    : nodePath.join(homedir(), ".config", "trendsearch", "cli.json");
 
 const readConfigFile = (path: string): Record<string, unknown> =>
   Effect.runSync(
@@ -32,7 +32,7 @@ const readConfigFile = (path: string): Record<string, unknown> =>
         return {};
       }
 
-      const text = readFileSync(path, "utf8");
+      const text = readFileSync(path, "utf-8");
       if (text.trim().length === 0) {
         return {};
       }
@@ -41,46 +41,41 @@ const readConfigFile = (path: string): Record<string, unknown> =>
       return parsed && typeof parsed === "object" && !Array.isArray(parsed)
         ? (parsed as Record<string, unknown>)
         : {};
-    })
+    }),
   );
 
-const writeConfigFile = (
-  path: string,
-  value: Record<string, unknown>
-): void => {
+const writeConfigFile = (path: string, value: Record<string, unknown>): void => {
   Effect.runSync(
     Effect.sync(() => {
-      mkdirSync(dirname(path), { recursive: true });
-      writeFileSync(path, `${JSON.stringify(value, null, 2)}\n`, "utf8");
-    })
+      mkdirSync(nodePath.dirname(path), { recursive: true });
+      writeFileSync(path, `${JSON.stringify(value, null, 2)}\n`, "utf-8");
+    }),
   );
 };
 
-export const createCliConfigStore = (
-  options: CreateCliConfigStoreOptions = {}
-): CliConfigStore => {
+export const createCliConfigStore = (options: CreateCliConfigStoreOptions = {}): CliConfigStore => {
   const path = configFilePath(options.cwd);
   let store = readConfigFile(path);
 
   return {
     all: () => ({ ...store }),
+    clear: () => {
+      store = {};
+      writeConfigFile(path, store);
+    },
+    delete: (key) => {
+      const next = Object.fromEntries(
+        Object.entries(store).filter(([entryKey]) => entryKey !== key),
+      );
+      store = next;
+      writeConfigFile(path, store);
+    },
     get: (key) => store[key],
     set: (key, value) => {
       store = {
         ...store,
         [key]: value,
       };
-      writeConfigFile(path, store);
-    },
-    delete: (key) => {
-      const next = Object.fromEntries(
-        Object.entries(store).filter(([entryKey]) => entryKey !== key)
-      );
-      store = next;
-      writeConfigFile(path, store);
-    },
-    clear: () => {
-      store = {};
       writeConfigFile(path, store);
     },
   };
@@ -195,8 +190,8 @@ const requireNumber = (key: string, value: unknown): number => {
   const parsed = toNumberOrUndefined(value);
   if (parsed === undefined) {
     throw new CliUsageError({
-      message: `Invalid config value for '${key}': expected a number.`,
       details: { key, value },
+      message: `Invalid config value for '${key}': expected a number.`,
     });
   }
   return parsed;
@@ -206,8 +201,8 @@ const requireBoolean = (key: string, value: unknown): boolean => {
   const parsed = toBooleanOrUndefined(value);
   if (parsed === undefined) {
     throw new CliUsageError({
-      message: `Invalid config value for '${key}': expected a boolean.`,
       details: { key, value },
+      message: `Invalid config value for '${key}': expected a boolean.`,
     });
   }
   return parsed;
@@ -216,22 +211,19 @@ const requireBoolean = (key: string, value: unknown): boolean => {
 const requireString = (key: string, value: unknown): string => {
   if (typeof value !== "string" || value.trim().length === 0) {
     throw new CliUsageError({
-      message: `Invalid config value for '${key}': expected a non-empty string.`,
       details: { key, value },
+      message: `Invalid config value for '${key}': expected a non-empty string.`,
     });
   }
   return value;
 };
 
 /** Validates and normalizes values accepted by `trendsearch config set`. */
-export const normalizeStoredConfigValue = (args: {
-  key: string;
-  value: unknown;
-}): unknown => {
+export const normalizeStoredConfigValue = (args: { key: string; value: unknown }): unknown => {
   if (!storedConfigKeys.has(args.key)) {
     throw new CliUsageError({
-      message: `Unsupported config key '${args.key}'.`,
       details: { key: args.key, supportedKeys: [...storedConfigKeys] },
+      message: `Unsupported config key '${args.key}'.`,
     });
   }
 
@@ -240,9 +232,8 @@ export const normalizeStoredConfigValue = (args: {
       const output = toOutputModeOrUndefined(args.value);
       if (!output) {
         throw new CliUsageError({
-          message:
-            "Invalid config value for 'output': expected pretty, json, or jsonl.",
           details: { key: args.key, value: args.value },
+          message: "Invalid config value for 'output': expected pretty, json, or jsonl.",
         });
       }
       return output;
@@ -266,52 +257,42 @@ export const normalizeStoredConfigValue = (args: {
     }
     default: {
       throw new CliUsageError({
-        message: `Unsupported config key '${args.key}'.`,
         details: { key: args.key },
+        message: `Unsupported config key '${args.key}'.`,
       });
     }
   }
 };
 
-const readEnv = (
-  env: Record<string, string | undefined>
-): GlobalFlagOptions => ({
-  output: toOutputModeOrUndefined(env.TRENDSEARCH_OUTPUT),
-  spinner: toBooleanOrUndefined(env.TRENDSEARCH_SPINNER),
-  hl: env.TRENDSEARCH_HL,
-  tz: toNumberOrUndefined(env.TRENDSEARCH_TZ),
+const readEnv = (env: Record<string, string | undefined>): GlobalFlagOptions => ({
   baseUrl: env.TRENDSEARCH_BASE_URL,
-  timeoutMs: toNumberOrUndefined(env.TRENDSEARCH_TIMEOUT_MS),
+  hl: env.TRENDSEARCH_HL,
+  maxConcurrent: toNumberOrUndefined(env.TRENDSEARCH_MAX_CONCURRENT),
   maxRetries: toNumberOrUndefined(env.TRENDSEARCH_MAX_RETRIES),
+  minDelayMs: toNumberOrUndefined(env.TRENDSEARCH_MIN_DELAY_MS),
+  output: toOutputModeOrUndefined(env.TRENDSEARCH_OUTPUT),
   retryBaseDelayMs: toNumberOrUndefined(env.TRENDSEARCH_RETRY_BASE_DELAY_MS),
   retryMaxDelayMs: toNumberOrUndefined(env.TRENDSEARCH_RETRY_MAX_DELAY_MS),
-  maxConcurrent: toNumberOrUndefined(env.TRENDSEARCH_MAX_CONCURRENT),
-  minDelayMs: toNumberOrUndefined(env.TRENDSEARCH_MIN_DELAY_MS),
+  spinner: toBooleanOrUndefined(env.TRENDSEARCH_SPINNER),
+  timeoutMs: toNumberOrUndefined(env.TRENDSEARCH_TIMEOUT_MS),
+  tz: toNumberOrUndefined(env.TRENDSEARCH_TZ),
   userAgent: env.TRENDSEARCH_USER_AGENT,
 });
 
 const readStored = (store: CliConfigStore): GlobalFlagOptions => ({
-  output: toOutputModeOrUndefined(store.get("output")),
-  spinner: toBooleanOrUndefined(store.get("spinner")),
-  hl:
-    typeof store.get("hl") === "string"
-      ? (store.get("hl") as string)
-      : undefined,
-  tz: toNumberOrUndefined(store.get("tz")),
-  baseUrl:
-    typeof store.get("baseUrl") === "string"
-      ? (store.get("baseUrl") as string)
-      : undefined,
-  timeoutMs: toNumberOrUndefined(store.get("timeoutMs")),
+  baseUrl: typeof store.get("baseUrl") === "string" ? (store.get("baseUrl") as string) : undefined,
+  hl: typeof store.get("hl") === "string" ? (store.get("hl") as string) : undefined,
+  maxConcurrent: toNumberOrUndefined(store.get("maxConcurrent")),
   maxRetries: toNumberOrUndefined(store.get("maxRetries")),
+  minDelayMs: toNumberOrUndefined(store.get("minDelayMs")),
+  output: toOutputModeOrUndefined(store.get("output")),
   retryBaseDelayMs: toNumberOrUndefined(store.get("retryBaseDelayMs")),
   retryMaxDelayMs: toNumberOrUndefined(store.get("retryMaxDelayMs")),
-  maxConcurrent: toNumberOrUndefined(store.get("maxConcurrent")),
-  minDelayMs: toNumberOrUndefined(store.get("minDelayMs")),
+  spinner: toBooleanOrUndefined(store.get("spinner")),
+  timeoutMs: toNumberOrUndefined(store.get("timeoutMs")),
+  tz: toNumberOrUndefined(store.get("tz")),
   userAgent:
-    typeof store.get("userAgent") === "string"
-      ? (store.get("userAgent") as string)
-      : undefined,
+    typeof store.get("userAgent") === "string" ? (store.get("userAgent") as string) : undefined,
 });
 
 export const resolveGlobalOptions = (args: {
@@ -326,68 +307,39 @@ export const resolveGlobalOptions = (args: {
   const outputDefault: OutputMode = args.stdoutIsTty ? "pretty" : "json";
 
   const output =
-    pickFirst(args.flags.output, env.output, stored.output, outputDefault) ??
-    outputDefault;
+    pickFirst(args.flags.output, env.output, stored.output, outputDefault) ?? outputDefault;
 
-  const spinner =
-    pickFirst(args.flags.spinner, env.spinner, stored.spinner, true) ?? true;
+  const spinner = pickFirst(args.flags.spinner, env.spinner, stored.spinner, true) ?? true;
 
   return {
+    baseUrl: pickFirst(args.flags.baseUrl, env.baseUrl, stored.baseUrl),
+    hl: pickFirst(args.flags.hl, env.hl, stored.hl),
+    input: args.flags.input,
+    maxConcurrent: pickFirst(args.flags.maxConcurrent, env.maxConcurrent, stored.maxConcurrent),
+    maxRetries: pickFirst(args.flags.maxRetries, env.maxRetries, stored.maxRetries),
+    minDelayMs: pickFirst(args.flags.minDelayMs, env.minDelayMs, stored.minDelayMs),
     output,
     raw: args.flags.raw ?? false,
-    spinner,
-    hl: pickFirst(args.flags.hl, env.hl, stored.hl),
-    tz: pickFirst(args.flags.tz, env.tz, stored.tz),
-    baseUrl: pickFirst(args.flags.baseUrl, env.baseUrl, stored.baseUrl),
-    timeoutMs: pickFirst(args.flags.timeoutMs, env.timeoutMs, stored.timeoutMs),
-    maxRetries: pickFirst(
-      args.flags.maxRetries,
-      env.maxRetries,
-      stored.maxRetries
-    ),
     retryBaseDelayMs: pickFirst(
       args.flags.retryBaseDelayMs,
       env.retryBaseDelayMs,
-      stored.retryBaseDelayMs
+      stored.retryBaseDelayMs,
     ),
     retryMaxDelayMs: pickFirst(
       args.flags.retryMaxDelayMs,
       env.retryMaxDelayMs,
-      stored.retryMaxDelayMs
+      stored.retryMaxDelayMs,
     ),
-    maxConcurrent: pickFirst(
-      args.flags.maxConcurrent,
-      env.maxConcurrent,
-      stored.maxConcurrent
-    ),
-    minDelayMs: pickFirst(
-      args.flags.minDelayMs,
-      env.minDelayMs,
-      stored.minDelayMs
-    ),
+    spinner,
+    timeoutMs: pickFirst(args.flags.timeoutMs, env.timeoutMs, stored.timeoutMs),
+    tz: pickFirst(args.flags.tz, env.tz, stored.tz),
     userAgent: pickFirst(args.flags.userAgent, env.userAgent, stored.userAgent),
-    input: args.flags.input,
   };
 };
 
-export const toCreateClientConfig = (
-  options: ResolvedGlobalOptions
-): CreateClientConfig => ({
+export const toCreateClientConfig = (options: ResolvedGlobalOptions): CreateClientConfig => ({
   baseUrl: options.baseUrl,
-  timeoutMs: options.timeoutMs,
   hl: options.hl,
-  tz: options.tz,
-  userAgent: options.userAgent,
-  retries:
-    options.maxRetries !== undefined ||
-    options.retryBaseDelayMs !== undefined ||
-    options.retryMaxDelayMs !== undefined
-      ? {
-          maxRetries: options.maxRetries,
-          baseDelayMs: options.retryBaseDelayMs,
-          maxDelayMs: options.retryMaxDelayMs,
-        }
-      : undefined,
   rateLimit:
     options.maxConcurrent !== undefined || options.minDelayMs !== undefined
       ? {
@@ -395,4 +347,17 @@ export const toCreateClientConfig = (
           minDelayMs: options.minDelayMs,
         }
       : undefined,
+  retries:
+    options.maxRetries !== undefined ||
+    options.retryBaseDelayMs !== undefined ||
+    options.retryMaxDelayMs !== undefined
+      ? {
+          baseDelayMs: options.retryBaseDelayMs,
+          maxDelayMs: options.retryMaxDelayMs,
+          maxRetries: options.maxRetries,
+        }
+      : undefined,
+  timeoutMs: options.timeoutMs,
+  tz: options.tz,
+  userAgent: options.userAgent,
 });

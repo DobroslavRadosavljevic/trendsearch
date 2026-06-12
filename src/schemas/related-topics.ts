@@ -7,20 +7,20 @@ export const relatedTopicsRequestSchema = exploreRequestSchema;
 
 export const relatedTopicItemSchema = Schema.StructWithRest(
   Schema.Struct({
-    topic: topicSchema,
-    value: Schema.Union([Schema.Number, Schema.String]),
     formattedValue: Schema.optional(Schema.String),
     hasData: Schema.optional(Schema.Boolean),
     link: Schema.optional(Schema.String),
+    topic: topicSchema,
+    value: Schema.Union([Schema.Number, Schema.String]),
   }),
-  [Schema.Record(Schema.String, Schema.Unknown)]
+  [Schema.Record(Schema.String, Schema.Unknown)],
 );
 
 const rankedTopicListSchema = Schema.StructWithRest(
   Schema.Struct({
     rankedKeyword: Schema.Array(relatedTopicItemSchema),
   }),
-  [Schema.Record(Schema.String, Schema.Unknown)]
+  [Schema.Record(Schema.String, Schema.Unknown)],
 );
 
 export const relatedTopicsResponseSchema = Schema.StructWithRest(
@@ -29,7 +29,7 @@ export const relatedTopicsResponseSchema = Schema.StructWithRest(
       rankedList: Schema.Array(rankedTopicListSchema),
     }),
   }),
-  [Schema.Record(Schema.String, Schema.Unknown)]
+  [Schema.Record(Schema.String, Schema.Unknown)],
 );
 
 export type RelatedTopicsRequest = typeof relatedTopicsRequestSchema.Type;

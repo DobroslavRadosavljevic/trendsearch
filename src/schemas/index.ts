@@ -1,81 +1,77 @@
 import { Schema } from "effect";
 
-import {
-  autocompleteRequestSchema,
-  autocompleteResponseSchema,
-  type AutocompleteRequest,
-  type AutocompleteResponse,
-} from "./autocomplete";
-import {
-  googlePropertySchema,
-  resolutionSchema,
-  topicSchema,
-  exploreWidgetSchema,
-  type ExploreWidget,
-  type GoogleProperty,
-  type Resolution,
-  type Topic,
-} from "./common";
+import { autocompleteRequestSchema, autocompleteResponseSchema } from "./autocomplete";
+import type { AutocompleteRequest, AutocompleteResponse } from "./autocomplete";
+import { googlePropertySchema, resolutionSchema, topicSchema, exploreWidgetSchema } from "./common";
+import type { ExploreWidget, GoogleProperty, Resolution, Topic } from "./common";
 import {
   pickerRequestSchema,
   geoPickerResponseSchema,
   categoryPickerResponseSchema,
   pickerNodeSchema,
-  type GeoPickerRequest,
-  type CategoryPickerRequest,
-  type GeoPickerResponse,
-  type CategoryPickerResponse,
-  type PickerNode,
+} from "./experimental-pickers";
+import type {
+  GeoPickerRequest,
+  CategoryPickerRequest,
+  GeoPickerResponse,
+  CategoryPickerResponse,
+  PickerNode,
 } from "./experimental-pickers";
 import {
   trendingArticlesRequestSchema,
   trendingArticleItemSchema,
   trendingArticlesResponseSchema,
-  type TrendingArticlesRequest,
-  type TrendingArticleItem,
-  type TrendingArticlesResponse,
+} from "./experimental-trending-articles";
+import type {
+  TrendingArticlesRequest,
+  TrendingArticleItem,
+  TrendingArticlesResponse,
 } from "./experimental-trending-articles";
 import {
   articleKeySchema,
   trendingNowRequestSchema,
   trendingNowItemSchema,
   trendingNowResponseSchema,
-  type ArticleKey,
-  type TrendingNowRequest,
-  type TrendingNowItem,
-  type TrendingNowResponse,
+} from "./experimental-trending-now";
+import type {
+  ArticleKey,
+  TrendingNowRequest,
+  TrendingNowItem,
+  TrendingNowResponse,
 } from "./experimental-trending-now";
 import {
   trendingRssItemSchema,
   trendingRssNewsItemSchema,
   trendingRssRequestSchema,
   trendingRssResponseSchema,
-  type TrendingRssItem,
-  type TrendingRssNewsItem,
-  type TrendingRssRequest,
-  type TrendingRssResponse,
 } from "./experimental-trending-rss";
-import {
-  exploreRequestSchema,
-  exploreResponseSchema,
-  type ExploreRequest,
-  type ExploreResponse,
-} from "./explore";
+import type {
+  TrendingRssItem,
+  TrendingRssNewsItem,
+  TrendingRssRequest,
+  TrendingRssResponse,
+} from "./experimental-trending-rss";
+import { exploreRequestSchema, exploreResponseSchema } from "./explore";
+import type { ExploreRequest, ExploreResponse } from "./explore";
 import {
   interestByRegionRequestSchema,
   interestByRegionResponseSchema,
   geoMapDataSchema,
-  type InterestByRegionRequest,
-  type InterestByRegionResponse,
-  type GeoMapData,
+} from "./interest-by-region";
+import type {
+  InterestByRegionRequest,
+  InterestByRegionResponse,
+  GeoMapData,
 } from "./interest-by-region";
 import {
   interestOverTimeRequestSchema,
   interestOverTimeResponseSchema,
   interestOverTimePointSchema,
-  type InterestOverTimeRequest,
-  type InterestOverTimeResponse,
-  type InterestOverTimePoint,
+} from "./interest-over-time";
+import type {
+  InterestOverTimeRequest,
+  InterestOverTimeResponse,
+  InterestOverTimePoint,
 } from "./interest-over-time";
 import {
   interestOverTimeMultirangeRequestSchema,
@@ -83,28 +79,35 @@ import {
   multirangeColumnDataSchema,
   multirangeRangeSchema,
   interestOverTimeMultirangePointSchema,
-  type InterestOverTimeMultirangeRequest,
-  type InterestOverTimeMultirangeResponse,
-  type InterestOverTimeMultirangePoint,
-  type MultirangeColumnData,
-  type MultirangeRange,
+} from "./interest-over-time-multirange";
+import type {
+  InterestOverTimeMultirangeRequest,
+  InterestOverTimeMultirangeResponse,
+  InterestOverTimeMultirangePoint,
+  MultirangeColumnData,
+  MultirangeRange,
 } from "./interest-over-time-multirange";
 import {
   relatedQueriesRequestSchema,
   relatedQueriesResponseSchema,
   relatedQueryItemSchema,
-  type RelatedQueriesRequest,
-  type RelatedQueriesResponse,
-  type RelatedQueryItem,
+} from "./related-queries";
+import type {
+  RelatedQueriesRequest,
+  RelatedQueriesResponse,
+  RelatedQueryItem,
 } from "./related-queries";
 import {
   relatedTopicsRequestSchema,
   relatedTopicsResponseSchema,
   relatedTopicItemSchema,
-  type RelatedTopicsRequest,
-  type RelatedTopicsResponse,
-  type RelatedTopicItem,
 } from "./related-topics";
+import type {
+  RelatedTopicsRequest,
+  RelatedTopicsResponse,
+  RelatedTopicItem,
+} from "./related-topics";
+
 export {
   autocompleteRequestSchema,
   autocompleteResponseSchema,
@@ -201,42 +204,42 @@ export type {
  */
 export const schemas = {
   Schema,
+  articleKeySchema,
   autocompleteRequestSchema,
   autocompleteResponseSchema,
-  articleKeySchema,
+  categoryPickerResponseSchema,
   exploreRequestSchema,
   exploreResponseSchema,
   exploreWidgetSchema,
   geoMapDataSchema,
   geoPickerResponseSchema,
-  categoryPickerResponseSchema,
-  pickerNodeSchema,
-  pickerRequestSchema,
   googlePropertySchema,
-  resolutionSchema,
-  topicSchema,
-  interestOverTimeRequestSchema,
-  interestOverTimeResponseSchema,
-  interestOverTimePointSchema,
   interestByRegionRequestSchema,
   interestByRegionResponseSchema,
-  relatedQueriesRequestSchema,
-  relatedQueriesResponseSchema,
-  relatedQueryItemSchema,
-  relatedTopicsRequestSchema,
-  relatedTopicsResponseSchema,
-  relatedTopicItemSchema,
-  multirangeRangeSchema,
-  multirangeColumnDataSchema,
   interestOverTimeMultirangePointSchema,
   interestOverTimeMultirangeRequestSchema,
   interestOverTimeMultirangeResponseSchema,
-  trendingNowItemSchema,
-  trendingNowRequestSchema,
-  trendingNowResponseSchema,
+  interestOverTimePointSchema,
+  interestOverTimeRequestSchema,
+  interestOverTimeResponseSchema,
+  multirangeColumnDataSchema,
+  multirangeRangeSchema,
+  pickerNodeSchema,
+  pickerRequestSchema,
+  relatedQueriesRequestSchema,
+  relatedQueriesResponseSchema,
+  relatedQueryItemSchema,
+  relatedTopicItemSchema,
+  relatedTopicsRequestSchema,
+  relatedTopicsResponseSchema,
+  resolutionSchema,
+  topicSchema,
   trendingArticleItemSchema,
   trendingArticlesRequestSchema,
   trendingArticlesResponseSchema,
+  trendingNowItemSchema,
+  trendingNowRequestSchema,
+  trendingNowResponseSchema,
   trendingRssItemSchema,
   trendingRssNewsItemSchema,
   trendingRssRequestSchema,

@@ -4,9 +4,7 @@ import { Data, Predicate } from "effect";
  * Error emitted for legacy Google routes that are known to be intermittently or
  * permanently unavailable.
  */
-export class EndpointUnavailableError extends Data.TaggedError(
-  "EndpointUnavailableError"
-)<{
+export class EndpointUnavailableError extends Data.TaggedError("EndpointUnavailableError")<{
   /** Logical endpoint name. */
   readonly endpoint: string;
   /** HTTP status returned by Google, when known. */
@@ -29,7 +27,5 @@ export class EndpointUnavailableError extends Data.TaggedError(
 }
 
 /** Returns true when a value is a tagged endpoint-unavailable error. */
-export const isEndpointUnavailableError = (
-  error: unknown
-): error is EndpointUnavailableError =>
+export const isEndpointUnavailableError = (error: unknown): error is EndpointUnavailableError =>
   Predicate.isTagged(error, "EndpointUnavailableError");

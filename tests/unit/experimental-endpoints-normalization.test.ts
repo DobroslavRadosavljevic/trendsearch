@@ -7,22 +7,19 @@ describe("experimental endpoint normalization", () => {
   it("returns multirange timeline rows", async () => {
     const ctx = createMockContext({
       jsonByEndpoint: {
-        "experimental.interestOverTimeMultirange.explore": await fixtureJson(
-          "explore",
-          "ok.json"
-        ),
         "experimental.interestOverTimeMultirange": await fixtureJson(
           "interest-over-time-multirange",
-          "ok.json"
+          "ok.json",
         ),
+        "experimental.interestOverTimeMultirange.explore": await fixtureJson("explore", "ok.json"),
       },
     });
 
     const result = await interestOverTimeMultirangeEndpoint(ctx, {
       keyword: "typescript",
       ranges: [
-        { time: "2024-01-01 2024-02-01", geo: "US" },
-        { time: "2024-03-01 2024-04-01", geo: "US" },
+        { geo: "US", time: "2024-01-01 2024-02-01" },
+        { geo: "US", time: "2024-03-01 2024-04-01" },
       ],
     });
     expect(result.data.timeline.length).toBe(1);

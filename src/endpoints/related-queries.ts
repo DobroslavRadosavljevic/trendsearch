@@ -1,18 +1,10 @@
 import type { EndpointDebugOptions } from "../client/public-types";
 
 import { validateSchema } from "../core/http/validate-schema";
-import {
-  relatedQueriesRequestSchema,
-  relatedQueriesResponseSchema,
-  type RelatedQueriesResponse,
-  type RelatedQueryItem,
-} from "../schemas";
-import {
-  type EndpointContext,
-  type EndpointResultWithRaw,
-  resolveCommon,
-  withOptionalRaw,
-} from "./shared";
+import { relatedQueriesRequestSchema, relatedQueriesResponseSchema } from "../schemas";
+import type { RelatedQueriesResponse, RelatedQueryItem } from "../schemas";
+import { resolveCommon, withOptionalRaw } from "./shared";
+import type { EndpointContext, EndpointResultWithRaw } from "./shared";
 import { fetchExploreWidget } from "./widget";
 
 export interface RelatedQueriesData {
@@ -28,12 +20,12 @@ export type RelatedQueriesResult = EndpointResultWithRaw<
 export const relatedQueriesEndpoint = async (
   ctx: EndpointContext,
   input: unknown,
-  options?: EndpointDebugOptions
+  options?: EndpointDebugOptions,
 ): Promise<RelatedQueriesResult> => {
   const request = validateSchema({
+    data: input,
     endpoint: "relatedQueries.request",
     schema: relatedQueriesRequestSchema,
-    data: input,
   });
 
   const common = resolveCommon(ctx, request);
@@ -49,25 +41,25 @@ export const relatedQueriesEndpoint = async (
     path: "/trends/api/widgetdata/relatedsearches",
     query: {
       hl: common.hl,
-      tz: common.tz,
       req: JSON.stringify(widget.request),
       token: widget.token,
+      tz: common.tz,
     },
     stripGooglePrefix: true,
   });
 
   const response = validateSchema({
+    data: responseJson,
     endpoint: "relatedQueries.response",
     schema: relatedQueriesResponseSchema,
-    data: responseJson,
   });
 
   return withOptionalRaw({
-    options,
     data: {
-      top: response.default.rankedList[0]?.rankedKeyword ?? [],
       rising: response.default.rankedList[1]?.rankedKeyword ?? [],
+      top: response.default.rankedList[0]?.rankedKeyword ?? [],
     },
+    options,
     raw: response,
   });
 };

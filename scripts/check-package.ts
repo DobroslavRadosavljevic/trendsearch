@@ -1,5 +1,5 @@
 import { rm } from "node:fs/promises";
-import { join, resolve } from "node:path";
+import path from "node:path";
 
 interface RunResult {
   stdout: string;
@@ -10,13 +10,13 @@ interface NpmPackEntry {
   filename?: string;
 }
 
-const repoRoot = resolve(import.meta.dir, "..");
+const repoRoot = path.resolve(import.meta.dir, "..");
 
-const readOutput = async (
-  stream: ReadableStream<Uint8Array> | number | undefined | null
+const readOutput = (
+  stream: ReadableStream<Uint8Array> | number | undefined | null,
 ): Promise<string> => {
   if (typeof stream === "number" || stream === null || stream === undefined) {
-    return "";
+    return Promise.resolve("");
   }
 
   return new Response(stream).text();
@@ -25,8 +25,8 @@ const readOutput = async (
 const run = async (cmd: string, args: string[]): Promise<RunResult> => {
   const proc = Bun.spawn([cmd, ...args], {
     cwd: repoRoot,
-    stdout: "pipe",
     stderr: "pipe",
+    stdout: "pipe",
   });
 
   const [stdout, stderr, exitCode] = await Promise.all([
@@ -37,7 +37,7 @@ const run = async (cmd: string, args: string[]): Promise<RunResult> => {
 
   if (exitCode !== 0) {
     throw new Error(
-      `Command failed (${cmd} ${args.join(" ")}): ${stderr || stdout || `exit code ${exitCode}`}`
+      `Command failed (${cmd} ${args.join(" ")}): ${stderr || stdout || `exit code ${exitCode}`}`,
     );
   }
 
@@ -48,7 +48,7 @@ const run = async (cmd: string, args: string[]): Promise<RunResult> => {
     process.stderr.write(stderr);
   }
 
-  return { stdout, stderr };
+  return { stderr, stdout };
 };
 
 const main = async (): Promise<void> => {
@@ -60,17 +60,11 @@ const main = async (): Promise<void> => {
     throw new Error("Could not determine tarball filename from npm pack.");
   }
 
-  const tarballPath = join(repoRoot, tarballName);
+  const tarballPath = path.join(repoRoot, tarballName);
 
   try {
     await run("bunx", ["--bun", "publint", tarballPath]);
-    await run("bunx", [
-      "--bun",
-      "@arethetypeswrong/cli",
-      "--profile",
-      "esm-only",
-      tarballPath,
-    ]);
+    await run("bunx", ["--bun", "@arethetypeswrong/cli", "--profile", "esm-only", tarballPath]);
   } finally {
     await rm(tarballPath, { force: true });
   }

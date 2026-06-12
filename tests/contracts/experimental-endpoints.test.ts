@@ -13,10 +13,7 @@ import { interestOverTimeMultirangeEndpoint } from "../../src/endpoints/experime
 import { experimentalTrendingArticlesEndpoint } from "../../src/endpoints/experimental/trending-articles";
 import { experimentalTrendingNowEndpoint } from "../../src/endpoints/experimental/trending-now";
 import { trendingRssEndpoint } from "../../src/endpoints/experimental/trending-rss";
-import {
-  SchemaValidationError,
-  UnexpectedResponseError,
-} from "../../src/errors";
+import { SchemaValidationError, UnexpectedResponseError } from "../../src/errors";
 import { createMockContext, fixtureJson, fixtureText } from "../helpers";
 
 describe("experimental endpoint contracts", () => {
@@ -29,8 +26,8 @@ describe("experimental endpoint contracts", () => {
 
     const result = await experimentalTrendingNowEndpoint(ctx, {
       geo: "US",
-      language: "en",
       hours: 24,
+      language: "en",
     });
 
     expect(result.data.items.length).toBeGreaterThan(0);
@@ -40,16 +37,13 @@ describe("experimental endpoint contracts", () => {
   it("parses trendingArticles rpc payload", async () => {
     const ctx = createMockContext({
       textByEndpoint: {
-        "experimental.trendingArticles": await fixtureText(
-          "trending-articles",
-          "ok.txt"
-        ),
+        "experimental.trendingArticles": await fixtureText("trending-articles", "ok.txt"),
       },
     });
 
     const result = await experimentalTrendingArticlesEndpoint(ctx, {
-      articleKeys: [[1, "en", "US"]],
       articleCount: 2,
+      articleKeys: [[1, "en", "US"]],
     });
 
     expect(result.data.articles.length).toBe(2);
@@ -67,19 +61,17 @@ describe("experimental endpoint contracts", () => {
     expect(result.data.items).toHaveLength(1);
     expect(result.data.items[0]?.title).toBe("typescript & effect");
     expect(result.data.items[0]?.news).toHaveLength(2);
-    expect(result.data.items[0]?.news[0]?.url).toBe(
-      "https://example.com/effect-v4"
-    );
+    expect(result.data.items[0]?.news[0]?.url).toBe("https://example.com/effect-v4");
   });
 
   it("defaults trending RSS geo and requests the RSS path", async () => {
     const calls: unknown[] = [];
     const ctx = createMockContext({
-      textByEndpoint: {
-        "experimental.trendingRss": await fixtureText("trending-rss", "ok.xml"),
-      },
       onRequestText: (input) => {
         calls.push(input);
+      },
+      textByEndpoint: {
+        "experimental.trendingRss": await fixtureText("trending-rss", "ok.xml"),
       },
     });
 
@@ -101,22 +93,21 @@ describe("experimental endpoint contracts", () => {
       },
     });
 
-    await expect(
-      trendingRssEndpoint(ctx, { geo: "US" })
-    ).rejects.toBeInstanceOf(UnexpectedResponseError);
+    await expect(trendingRssEndpoint(ctx, { geo: "US" })).rejects.toBeInstanceOf(
+      UnexpectedResponseError,
+    );
   });
 
   it("throws schema validation error for RSS items missing required fields", async () => {
     const ctx = createMockContext({
       textByEndpoint: {
-        "experimental.trendingRss":
-          "<rss><channel><item><title /></item></channel></rss>",
+        "experimental.trendingRss": "<rss><channel><item><title /></item></channel></rss>",
       },
     });
 
-    await expect(
-      trendingRssEndpoint(ctx, { geo: "US" })
-    ).rejects.toBeInstanceOf(SchemaValidationError);
+    await expect(trendingRssEndpoint(ctx, { geo: "US" })).rejects.toBeInstanceOf(
+      SchemaValidationError,
+    );
   });
 
   it("parses geo picker data", async () => {
@@ -133,10 +124,7 @@ describe("experimental endpoint contracts", () => {
   it("parses category picker data", async () => {
     const ctx = createMockContext({
       jsonByEndpoint: {
-        "experimental.categoryPicker": await fixtureJson(
-          "category-picker",
-          "ok.json"
-        ),
+        "experimental.categoryPicker": await fixtureJson("category-picker", "ok.json"),
       },
     });
 
@@ -157,9 +145,9 @@ describe("experimental endpoint contracts", () => {
     await expect(
       experimentalTrendingNowEndpoint(ctx, {
         geo: "US",
-        language: "en",
         hours: 24,
-      })
+        language: "en",
+      }),
     ).rejects.toBeInstanceOf(SchemaValidationError);
   });
 
@@ -175,9 +163,9 @@ describe("experimental endpoint contracts", () => {
 
     await expect(
       experimentalTrendingArticlesEndpoint(ctx, {
-        articleKeys: [[1, "en", "US"]],
         articleCount: 1,
-      })
+        articleKeys: [[1, "en", "US"]],
+      }),
     ).rejects.toBeInstanceOf(SchemaValidationError);
   });
 
@@ -191,9 +179,9 @@ describe("experimental endpoint contracts", () => {
     await expect(
       experimentalTrendingNowEndpoint(ctx, {
         geo: "US",
-        language: "en",
         hours: 24,
-      })
+        language: "en",
+      }),
     ).rejects.toBeInstanceOf(UnexpectedResponseError);
   });
 
@@ -206,31 +194,28 @@ describe("experimental endpoint contracts", () => {
 
     await expect(
       experimentalTrendingArticlesEndpoint(ctx, {
-        articleKeys: [[1, "en", "US"]],
         articleCount: 1,
-      })
+        articleKeys: [[1, "en", "US"]],
+      }),
     ).rejects.toBeInstanceOf(UnexpectedResponseError);
   });
 
   it("parses interest over time multirange data", async () => {
     const ctx = createMockContext({
       jsonByEndpoint: {
-        "experimental.interestOverTimeMultirange.explore": await fixtureJson(
-          "explore",
-          "ok.json"
-        ),
         "experimental.interestOverTimeMultirange": await fixtureJson(
           "interest-over-time-multirange",
-          "ok.json"
+          "ok.json",
         ),
+        "experimental.interestOverTimeMultirange.explore": await fixtureJson("explore", "ok.json"),
       },
     });
 
     const result = await interestOverTimeMultirangeEndpoint(ctx, {
       keyword: "typescript",
       ranges: [
-        { time: "2024-01-01 2024-02-01", geo: "US" },
-        { time: "2024-03-01 2024-04-01", geo: "US" },
+        { geo: "US", time: "2024-01-01 2024-02-01" },
+        { geo: "US", time: "2024-03-01 2024-04-01" },
       ],
     });
 
@@ -240,67 +225,55 @@ describe("experimental endpoint contracts", () => {
   it("parses CSV endpoint variants", async () => {
     const ctx = createMockContext({
       jsonByEndpoint: {
-        explore: await fixtureJson("explore", "ok.json"),
         "experimental.interestOverTimeMultirangeCsv.explore": await fixtureJson(
           "explore",
-          "ok.json"
+          "ok.json",
         ),
+        explore: await fixtureJson("explore", "ok.json"),
       },
       textByEndpoint: {
-        "experimental.interestOverTimeCsv": await fixtureText(
-          "csv",
-          "interest-over-time.csv"
-        ),
+        "experimental.interestByRegionCsv": await fixtureText("csv", "interest-by-region.csv"),
+        "experimental.interestOverTimeCsv": await fixtureText("csv", "interest-over-time.csv"),
         "experimental.interestOverTimeMultirangeCsv": await fixtureText(
           "csv",
-          "interest-over-time-multirange.csv"
+          "interest-over-time-multirange.csv",
         ),
-        "experimental.interestByRegionCsv": await fixtureText(
-          "csv",
-          "interest-by-region.csv"
-        ),
-        "experimental.relatedQueriesCsv": await fixtureText(
-          "csv",
-          "related-queries.csv"
-        ),
-        "experimental.relatedTopicsCsv": await fixtureText(
-          "csv",
-          "related-topics.csv"
-        ),
+        "experimental.relatedQueriesCsv": await fixtureText("csv", "related-queries.csv"),
+        "experimental.relatedTopicsCsv": await fixtureText("csv", "related-topics.csv"),
       },
     });
 
     const interestCsv = await interestOverTimeCsvEndpoint(ctx, {
-      keywords: ["typescript"],
       geo: "US",
+      keywords: ["typescript"],
     });
     expect(interestCsv.data.csv.length).toBeGreaterThan(0);
 
     const multirangeCsv = await interestOverTimeMultirangeCsvEndpoint(ctx, {
       keyword: "typescript",
       ranges: [
-        { time: "2024-01-01 2024-02-01", geo: "US" },
-        { time: "2024-03-01 2024-04-01", geo: "US" },
+        { geo: "US", time: "2024-01-01 2024-02-01" },
+        { geo: "US", time: "2024-03-01 2024-04-01" },
       ],
     });
     expect(multirangeCsv.data.csv.length).toBeGreaterThan(0);
 
     const byRegionCsv = await interestByRegionCsvEndpoint(ctx, {
-      keywords: ["typescript"],
       geo: "US",
+      keywords: ["typescript"],
       resolution: "REGION",
     });
     expect(byRegionCsv.data.csv.length).toBeGreaterThan(0);
 
     const relatedQueriesCsv = await relatedQueriesCsvEndpoint(ctx, {
-      keywords: ["typescript"],
       geo: "US",
+      keywords: ["typescript"],
     });
     expect(relatedQueriesCsv.data.csv.length).toBeGreaterThan(0);
 
     const relatedTopicsCsv = await relatedTopicsCsvEndpoint(ctx, {
-      keywords: ["typescript"],
       geo: "US",
+      keywords: ["typescript"],
     });
     expect(relatedTopicsCsv.data.csv.length).toBeGreaterThan(0);
   });

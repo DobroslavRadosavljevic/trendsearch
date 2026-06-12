@@ -11,8 +11,8 @@ describe("selectWidget", () => {
       widgets: [
         {
           id: "TIMESERIES",
-          token: "abc",
           request: {},
+          token: "abc",
         },
       ],
     });
@@ -26,7 +26,7 @@ describe("selectWidget", () => {
         endpoint: "test",
         id: "TIMESERIES",
         widgets: [],
-      })
+      }),
     ).toThrow(UnexpectedResponseError);
   });
 });

@@ -39,9 +39,7 @@ const splitSetCookieHeader = (setCookie: string): string[] => {
 
 /** Extracts `Set-Cookie` values across Fetch implementations. */
 export const getSetCookieHeaders = (headers: Headers): string[] => {
-  const maybeGetSetCookie = (
-    headers as Headers & { getSetCookie?: () => string[] }
-  ).getSetCookie;
+  const maybeGetSetCookie = (headers as Headers & { getSetCookie?: () => string[] }).getSetCookie;
 
   if (typeof maybeGetSetCookie === "function") {
     return maybeGetSetCookie.call(headers).filter(Boolean);
@@ -59,15 +57,12 @@ export const getSetCookieHeaders = (headers: Headers): string[] => {
 export class MemoryCookieStore implements CookieStore {
   private readonly cookiesByOrigin = new Map<string, string>();
 
-  async getCookieHeader(url: string): Promise<string | undefined> {
+  getCookieHeader(url: string): Promise<string | undefined> {
     const { origin } = new URL(url);
-    return this.cookiesByOrigin.get(origin);
+    return Promise.resolve(this.cookiesByOrigin.get(origin));
   }
 
-  async setCookieHeaders(
-    url: string,
-    setCookieHeaders: readonly string[]
-  ): Promise<void> {
+  setCookieHeaders(url: string, setCookieHeaders: readonly string[]): Promise<void> {
     const { origin } = new URL(url);
     const existing =
       this.cookiesByOrigin
@@ -102,5 +97,6 @@ export class MemoryCookieStore implements CookieStore {
     if (header) {
       this.cookiesByOrigin.set(origin, header);
     }
+    return Promise.resolve();
   }
 }

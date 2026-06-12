@@ -8,7 +8,7 @@ describe("cli output modes", () => {
     const { io, stdout } = createMemoryIo({ stdoutIsTTY: false });
     const store = createMemoryStore();
     const client = createMockClient({
-      onCall: async () => ({
+      onCall: () => ({
         data: {
           topics: [{ title: "TypeScript" }],
         },
@@ -16,17 +16,11 @@ describe("cli output modes", () => {
     });
 
     const exitCode = await runCli({
-      argv: [
-        "node",
-        "trendsearch",
-        "autocomplete",
-        "typescript",
-        "--no-spinner",
-      ],
-      io,
-      env: {},
+      argv: ["node", "trendsearch", "autocomplete", "typescript", "--no-spinner"],
       configStore: store,
       createClient: () => client,
+      env: {},
+      io,
     });
 
     expect(exitCode).toBe(0);
@@ -50,7 +44,7 @@ describe("cli output modes", () => {
     const { io, stdout } = createMemoryIo({ stdoutIsTTY: true });
     const store = createMemoryStore();
     const client = createMockClient({
-      onCall: async () => ({
+      onCall: () => ({
         data: {
           topics: [{ title: "TypeScript" }],
         },
@@ -67,10 +61,10 @@ describe("cli output modes", () => {
         "pretty",
         "--no-spinner",
       ],
-      io,
-      env: {},
       configStore: store,
       createClient: () => client,
+      env: {},
+      io,
     });
 
     expect(exitCode).toBe(0);
@@ -85,7 +79,7 @@ describe("cli output modes", () => {
     const { io, stdout } = createMemoryIo({ stdoutIsTTY: false });
     const store = createMemoryStore();
     const client = createMockClient({
-      onCall: async () => ({
+      onCall: () => ({
         data: {
           topics: [{ title: "TypeScript" }],
         },
@@ -108,10 +102,10 @@ describe("cli output modes", () => {
         "--raw",
         "--no-spinner",
       ],
-      io,
-      env: {},
       configStore: store,
       createClient: () => client,
+      env: {},
+      io,
     });
 
     expect(exitCode).toBe(0);
@@ -126,7 +120,7 @@ describe("cli output modes", () => {
   it("omits raw payload without --raw", async () => {
     const { io, stdout } = createMemoryIo({ stdoutIsTTY: false });
     const client = createMockClient({
-      onCall: async () => ({
+      onCall: () => ({
         data: {
           topics: [{ title: "TypeScript" }],
         },
@@ -148,10 +142,10 @@ describe("cli output modes", () => {
         "json",
         "--no-spinner",
       ],
-      io,
-      env: {},
       configStore: createMemoryStore(),
       createClient: () => client,
+      env: {},
+      io,
     });
 
     expect(exitCode).toBe(0);
@@ -170,21 +164,14 @@ describe("cli output modes", () => {
     });
 
     const exitCode = await runCli({
-      argv: [
-        "node",
-        "trendsearch",
-        "autocomplete",
-        "--output",
-        "pretty",
-        "--no-spinner",
-      ],
-      io,
-      env: {},
+      argv: ["node", "trendsearch", "autocomplete", "--output", "pretty", "--no-spinner"],
       configStore: createMemoryStore(),
       createClient: () =>
         createMockClient({
-          onCall: async () => ({ data: {} }),
+          onCall: () => ({ data: {} }),
         }),
+      env: {},
+      io,
     });
 
     expect(exitCode).toBe(2);
@@ -196,7 +183,7 @@ describe("cli output modes", () => {
     const { io, stdout } = createMemoryIo({ stdoutIsTTY: false });
     const store = createMemoryStore();
     const client = createMockClient({
-      onCall: async () => ({
+      onCall: () => ({
         data: {
           topics: [{ title: "TypeScript" }],
         },
@@ -213,10 +200,10 @@ describe("cli output modes", () => {
         "jsonl",
         "--no-spinner",
       ],
-      io,
-      env: {},
       configStore: store,
       createClient: () => client,
+      env: {},
+      io,
     });
 
     expect(exitCode).toBe(0);

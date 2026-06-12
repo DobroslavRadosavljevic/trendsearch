@@ -8,10 +8,7 @@ import { relatedQueriesEndpoint } from "../../src/endpoints/related-queries";
 import { relatedTopicsEndpoint } from "../../src/endpoints/related-topics";
 import { trendingArticlesEndpoint } from "../../src/endpoints/trending-articles";
 import { trendingNowEndpoint } from "../../src/endpoints/trending-now";
-import {
-  SchemaValidationError,
-  UnexpectedResponseError,
-} from "../../src/errors";
+import { SchemaValidationError, UnexpectedResponseError } from "../../src/errors";
 import { createMockContext, fixtureJson, fixtureText } from "../helpers";
 
 describe("stable endpoint contracts", () => {
@@ -35,8 +32,8 @@ describe("stable endpoint contracts", () => {
     });
 
     const result = await exploreEndpoint(ctx, {
-      keywords: ["typescript"],
       geo: "US",
+      keywords: ["typescript"],
     });
 
     expect(result.data.widgets.length).toBeGreaterThanOrEqual(4);
@@ -51,8 +48,8 @@ describe("stable endpoint contracts", () => {
     });
 
     const result = await interestOverTimeEndpoint(ctx, {
-      keywords: ["typescript"],
       geo: "US",
+      keywords: ["typescript"],
     });
 
     expect(result.data.timeline.length).toBe(2);
@@ -67,8 +64,8 @@ describe("stable endpoint contracts", () => {
     });
 
     const result = await interestByRegionEndpoint(ctx, {
-      keywords: ["typescript"],
       geo: "US",
+      keywords: ["typescript"],
       resolution: "REGION",
     });
 
@@ -84,8 +81,8 @@ describe("stable endpoint contracts", () => {
     });
 
     const result = await relatedQueriesEndpoint(ctx, {
-      keywords: ["typescript"],
       geo: "US",
+      keywords: ["typescript"],
     });
 
     expect(result.data.top.length).toBeGreaterThan(0);
@@ -101,8 +98,8 @@ describe("stable endpoint contracts", () => {
     });
 
     const result = await relatedTopicsEndpoint(ctx, {
-      keywords: ["typescript"],
       geo: "US",
+      keywords: ["typescript"],
     });
 
     expect(result.data.top.length).toBeGreaterThan(0);
@@ -118,8 +115,8 @@ describe("stable endpoint contracts", () => {
     });
 
     const result = await relatedTopicsEndpoint(ctx, {
-      keywords: ["typescript"],
       geo: "US",
+      keywords: ["typescript"],
     });
 
     expect(typeof result.data.rising[0]?.value).toBe("string");
@@ -138,8 +135,8 @@ describe("stable endpoint contracts", () => {
     });
 
     const result = await relatedQueriesEndpoint(ctx, {
-      keywords: ["typescript"],
       geo: "US",
+      keywords: ["typescript"],
     });
 
     expect(result.data.top).toEqual([]);
@@ -159,8 +156,8 @@ describe("stable endpoint contracts", () => {
     });
 
     const result = await relatedTopicsEndpoint(ctx, {
-      keywords: ["typescript"],
       geo: "US",
+      keywords: ["typescript"],
     });
 
     expect(result.data.top).toEqual([]);
@@ -176,8 +173,8 @@ describe("stable endpoint contracts", () => {
 
     const result = await trendingNowEndpoint(ctx, {
       geo: "US",
-      language: "en",
       hours: 24,
+      language: "en",
     });
 
     expect(result.data.items.length).toBeGreaterThan(0);
@@ -191,8 +188,8 @@ describe("stable endpoint contracts", () => {
     });
 
     const result = await trendingArticlesEndpoint(ctx, {
-      articleKeys: [[1, "en", "US"]],
       articleCount: 2,
+      articleKeys: [[1, "en", "US"]],
     });
 
     expect(result.data.articles.length).toBe(2);
@@ -208,7 +205,7 @@ describe("stable endpoint contracts", () => {
     await expect(
       interestOverTimeEndpoint(ctx, {
         keywords: ["typescript"],
-      })
+      }),
     ).rejects.toBeInstanceOf(UnexpectedResponseError);
   });
 
@@ -219,8 +216,8 @@ describe("stable endpoint contracts", () => {
       },
     });
 
-    await expect(
-      autocompleteEndpoint(ctx, { keyword: "typescript" })
-    ).rejects.toBeInstanceOf(SchemaValidationError);
+    await expect(autocompleteEndpoint(ctx, { keyword: "typescript" })).rejects.toBeInstanceOf(
+      SchemaValidationError,
+    );
   });
 });

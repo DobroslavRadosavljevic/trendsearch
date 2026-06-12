@@ -16,19 +16,19 @@ describe("RateLimiter", () => {
               order.push(1);
               yield* Effect.sleep(10);
               order.push(2);
-            })
+            }),
           ),
           limiter.scheduleEffect(
             Effect.sync(() => {
               order.push(3);
-            })
+            }),
           ),
         ],
-        { concurrency: "unbounded" }
+        { concurrency: "unbounded" },
       );
 
       expect(order).toEqual([1, 2, 3]);
-    })
+    }),
   );
 
   it.live("applies minimum delay between task starts", () =>
@@ -43,31 +43,27 @@ describe("RateLimiter", () => {
           limiter.scheduleEffect(
             Effect.sync(() => {
               starts.push(Date.now() - t0);
-            })
+            }),
           ),
           limiter.scheduleEffect(
             Effect.sync(() => {
               starts.push(Date.now() - t0);
-            })
+            }),
           ),
           limiter.scheduleEffect(
             Effect.sync(() => {
               starts.push(Date.now() - t0);
-            })
+            }),
           ),
         ],
-        { concurrency: "unbounded" }
+        { concurrency: "unbounded" },
       );
 
       expect(starts.length).toBe(3);
-      const [firstStart, secondStart, thirdStart] = starts as [
-        number,
-        number,
-        number,
-      ];
+      const [firstStart, secondStart, thirdStart] = starts as [number, number, number];
 
       expect(secondStart).toBeGreaterThanOrEqual(firstStart + 20);
       expect(thirdStart).toBeGreaterThanOrEqual(secondStart + 20);
-    })
+    }),
   );
 });

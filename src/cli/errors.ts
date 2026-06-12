@@ -11,13 +11,13 @@ import {
 
 /** Stable CLI process exit codes. */
 export const EXIT_CODES = {
+  endpointUnavailable: 3,
   ok: 0,
+  rateLimited: 4,
+  schemaDrift: 6,
+  transport: 5,
   unknown: 1,
   usage: 2,
-  endpointUnavailable: 3,
-  rateLimited: 4,
-  transport: 5,
-  schemaDrift: 6,
 } as const;
 
 /** Union of all CLI exit code values. */
@@ -52,55 +52,54 @@ const fromUnknownError = (error: unknown): NormalizedCliError => {
     const usageError = error as CliUsageError;
     return {
       code: "USAGE_ERROR",
-      message: usageError.message,
       details: usageError.details,
       exitCode: EXIT_CODES.usage,
+      message: usageError.message,
     };
   }
 
   if (isEndpointUnavailableError(error)) {
     return {
       code: error.code,
-      message: error.message,
       details: {
         endpoint: error.endpoint,
-        status: error.status,
         replacements: error.replacements ?? [],
+        status: error.status,
       },
       exitCode: EXIT_CODES.endpointUnavailable,
+      message: error.message,
     };
   }
 
   if (isRateLimitError(error)) {
     return {
       code: error.code,
-      message: error.message,
       details: {
+        retryAfterMs: error.retryAfterMs,
         status: error.status,
         url: error.url,
-        retryAfterMs: error.retryAfterMs,
       },
       exitCode: EXIT_CODES.rateLimited,
+      message: error.message,
     };
   }
 
   if (isTransportError(error)) {
     return {
       code: error.code,
-      message: error.message,
       details: {
+        responseBody: error.responseBody,
         status: error.status,
         url: error.url,
-        responseBody: error.responseBody,
       },
       exitCode: EXIT_CODES.transport,
+      message: error.message,
     };
   }
 
   if (isSchemaValidationError(error) || isUnexpectedResponseError(error)) {
     return {
       code: error.code,
-      message: error.message,
       details: isSchemaValidationError(error)
         ? {
             endpoint: error.endpoint,
@@ -110,35 +109,35 @@ const fromUnknownError = (error: unknown): NormalizedCliError => {
             endpoint: error.endpoint,
           },
       exitCode: EXIT_CODES.schemaDrift,
+      message: error.message,
     };
   }
 
   if (CliError.isCliError(error)) {
     return {
       code: "USAGE_ERROR",
-      message: error.message,
       details: {
         cliTag: error._tag,
       },
       exitCode: EXIT_CODES.usage,
+      message: error.message,
     };
   }
 
   if (error instanceof Error) {
     return {
       code: "UNKNOWN_ERROR",
-      message: error.message,
       exitCode: EXIT_CODES.unknown,
+      message: error.message,
     };
   }
 
   return {
     code: "UNKNOWN_ERROR",
-    message: String(error),
     exitCode: EXIT_CODES.unknown,
+    message: String(error),
   };
 };
 
 /** Maps arbitrary thrown values to stable CLI error envelopes. */
-export const normalizeCliError = (error: unknown): NormalizedCliError =>
-  fromUnknownError(error);
+export const normalizeCliError = (error: unknown): NormalizedCliError => fromUnknownError(error);

@@ -4,7 +4,7 @@ export const buildUrl = (args: {
   path: string;
   query?: Record<string, string | number | boolean | undefined | null>;
 }): string => {
-  const pathWithoutLeadingSlash = args.path.replace(/^\/+/, "");
+  const pathWithoutLeadingSlash = args.path.replace(/^\/+/u, "");
   const url = new URL(pathWithoutLeadingSlash, `${args.baseUrl}/`);
 
   if (args.query) {

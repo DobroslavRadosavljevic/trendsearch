@@ -1,17 +1,8 @@
-export {
-  EndpointUnavailableError,
-  isEndpointUnavailableError,
-} from "./endpoint-unavailable-error";
+export { EndpointUnavailableError, isEndpointUnavailableError } from "./endpoint-unavailable-error";
 export { isRateLimitError, RateLimitError } from "./rate-limit-error";
-export {
-  isSchemaValidationError,
-  SchemaValidationError,
-} from "./schema-validation-error";
+export { isSchemaValidationError, SchemaValidationError } from "./schema-validation-error";
 export { isTransportError, TransportError } from "./transport-error";
-export {
-  isUnexpectedResponseError,
-  UnexpectedResponseError,
-} from "./unexpected-response-error";
+export { isUnexpectedResponseError, UnexpectedResponseError } from "./unexpected-response-error";
 export {
   isTrendSearchError,
   type TrendSearchError,

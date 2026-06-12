@@ -146,9 +146,7 @@ const request: ExploreRequest = {
   geo: "US",
 };
 
-const validated = schemas.Schema.decodeUnknownSync(
-  schemas.exploreRequestSchema
-)(request);
+const validated = schemas.Schema.decodeUnknownSync(schemas.exploreRequestSchema)(request);
 ```
 
 ## 🖥️ CLI Usage Guide
@@ -379,9 +377,7 @@ The Effect subpath succeeds with the same envelope:
 import { Effect } from "effect";
 import { interestOverTime } from "trendsearch/effect";
 
-const result = await Effect.runPromise(
-  interestOverTime({ keywords: ["typescript"] })
-);
+const result = await Effect.runPromise(interestOverTime({ keywords: ["typescript"] }));
 ```
 
 Enable raw payload diagnostics per request:
@@ -389,7 +385,7 @@ Enable raw payload diagnostics per request:
 ```ts
 const result = await client.explore(
   { keywords: ["typescript"], geo: "US" },
-  { debugRawResponse: true }
+  { debugRawResponse: true },
 );
 
 console.log(result.raw);
@@ -615,19 +611,13 @@ console.log(result.data.csv);
 All request/response schemas and inferred types are exported:
 
 ```ts
-import {
-  schemas,
-  type InterestOverTimeRequest,
-  type InterestOverTimeResponse,
-} from "trendsearch";
+import { schemas, type InterestOverTimeRequest, type InterestOverTimeResponse } from "trendsearch";
 
 const req: InterestOverTimeRequest = {
   keywords: ["typescript"],
 };
 
-const parsed = schemas.Schema.decodeUnknownSync(
-  schemas.interestOverTimeResponseSchema
-)(rawPayload);
+const parsed = schemas.Schema.decodeUnknownSync(schemas.interestOverTimeResponseSchema)(rawPayload);
 ```
 
 `schemas` includes stable + experimental schema exports, plus the Effect `Schema` module.
@@ -646,11 +636,7 @@ Typed errors:
 Example:
 
 ```ts
-import {
-  RateLimitError,
-  SchemaValidationError,
-  UnexpectedResponseError,
-} from "trendsearch";
+import { RateLimitError, SchemaValidationError, UnexpectedResponseError } from "trendsearch";
 
 try {
   await interestOverTime({ keywords: ["typescript"] });
@@ -681,8 +667,8 @@ const program = interestOverTime({ keywords: ["typescript"] }).pipe(
     Effect.succeed({
       data: { timeline: [] },
       raw: error,
-    })
-  )
+    }),
+  ),
 );
 ```
 

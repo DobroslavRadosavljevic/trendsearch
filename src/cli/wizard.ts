@@ -24,35 +24,29 @@ const parseJsonInput = (value: string): unknown => {
     return JSON.parse(value);
   } catch {
     throw new CliUsageError({
-      message: "Request payload must be valid JSON.",
       details: { input: value },
+      message: "Request payload must be valid JSON.",
     });
   }
 };
 
 const promptText = (prompt: Prompt.Prompt<string>): Promise<string> =>
-  Effect.runPromise(
-    Prompt.run(prompt).pipe(Effect.provide(NodeServices.layer))
-  );
+  Effect.runPromise(Prompt.run(prompt).pipe(Effect.provide(NodeServices.layer)));
 
 const promptValue = <A>(prompt: Prompt.Prompt<A>): Promise<A> =>
-  Effect.runPromise(
-    Prompt.run(prompt).pipe(Effect.provide(NodeServices.layer))
-  );
+  Effect.runPromise(Prompt.run(prompt).pipe(Effect.provide(NodeServices.layer)));
 
 /** Runs the native Effect interactive endpoint wizard. */
-export const runWizardPrompt = async (): Promise<
-  WizardSelection | undefined
-> => {
+export const runWizardPrompt = async (): Promise<WizardSelection | undefined> => {
   const endpoint = await promptValue(
     Prompt.select({
-      message: "Choose an endpoint",
       choices: endpointManifest.map((item) => ({
-        value: item.path.join(" "),
-        title: item.path.join(" "),
         description: item.summary,
+        title: item.path.join(" "),
+        value: item.path.join(" "),
       })),
-    })
+      message: "Choose an endpoint",
+    }),
   );
 
   const endpointPath = endpoint
@@ -67,8 +61,8 @@ export const runWizardPrompt = async (): Promise<
 
   const requestText = await promptText(
     Prompt.text({
-      message: "Request JSON payload",
       default: '{"keywords":["typescript"],"geo":"US"}',
+      message: "Request JSON payload",
       validate: (value) => {
         if (value.trim().length === 0) {
           return Effect.fail("Request JSON is required.");
@@ -81,31 +75,31 @@ export const runWizardPrompt = async (): Promise<
           return Effect.fail("Request must be valid JSON.");
         }
       },
-    })
+    }),
   );
 
   const output = await promptValue(
     Prompt.select({
-      message: "Choose output mode",
       choices: [
-        { value: "pretty", title: "pretty" },
-        { value: "json", title: "json" },
-        { value: "jsonl", title: "jsonl" },
+        { title: "pretty", value: "pretty" },
+        { title: "json", value: "json" },
+        { title: "jsonl", value: "jsonl" },
       ],
-    })
+      message: "Choose output mode",
+    }),
   );
 
   const raw = await promptValue(
     Prompt.confirm({
-      message: "Include raw upstream response?",
       initial: false,
-    })
+      message: "Include raw upstream response?",
+    }),
   );
 
   return {
     endpointPath,
-    request: parseJsonInput(requestText),
     output,
     raw,
+    request: parseJsonInput(requestText),
   };
 };

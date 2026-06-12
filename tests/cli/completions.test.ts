@@ -5,22 +5,24 @@ import { createMemoryIo, createMemoryStore } from "./helpers";
 
 describe("cli completions", () => {
   it("generates native Effect completion scripts for supported shells", async () => {
-    for (const shell of ["bash", "zsh", "fish", "sh"] as const) {
-      const { io, stdout } = createMemoryIo({ stdoutIsTTY: false });
+    await Promise.all(
+      (["bash", "zsh", "fish", "sh"] as const).map(async (shell) => {
+        const { io, stdout } = createMemoryIo({ stdoutIsTTY: false });
 
-      const exitCode = await runCli({
-        argv: ["node", "trendsearch", "--completions", shell],
-        io,
-        env: {},
-        configStore: createMemoryStore(),
-      });
+        const exitCode = await runCli({
+          argv: ["node", "trendsearch", "--completions", shell],
+          configStore: createMemoryStore(),
+          env: {},
+          io,
+        });
 
-      expect(exitCode).toBe(0);
-      const output = stdout.read();
-      expect(output).toContain(`###-begin-trendsearch-completions-###`);
-      expect(output).toContain("autocomplete");
-      expect(output).toContain("experimental");
-    }
+        expect(exitCode).toBe(0);
+        const output = stdout.read();
+        expect(output).toContain(`###-begin-trendsearch-completions-###`);
+        expect(output).toContain("autocomplete");
+        expect(output).toContain("experimental");
+      }),
+    );
   });
 
   it("rejects unsupported completion shells", async () => {
@@ -28,9 +30,9 @@ describe("cli completions", () => {
 
     const exitCode = await runCli({
       argv: ["node", "trendsearch", "--completions", "powershell"],
-      io,
-      env: {},
       configStore: createMemoryStore(),
+      env: {},
+      io,
     });
 
     expect(exitCode).toBe(2);

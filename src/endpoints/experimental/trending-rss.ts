@@ -7,14 +7,10 @@ import {
   trendingRssNewsItemSchema,
   trendingRssRequestSchema,
   trendingRssResponseSchema,
-  type TrendingRssItem,
-  type TrendingRssNewsItem,
 } from "../../schemas";
-import {
-  type EndpointContext,
-  type EndpointResultWithRaw,
-  withOptionalRaw,
-} from "../shared";
+import type { TrendingRssItem, TrendingRssNewsItem } from "../../schemas";
+import { withOptionalRaw } from "../shared";
+import type { EndpointContext, EndpointResultWithRaw } from "../shared";
 
 export interface TrendingRssData {
   /** Current RSS trend entries for the requested geography. */
@@ -36,21 +32,16 @@ const decodeEntities = (value: string): string =>
   value
     .replaceAll("<![CDATA[", "")
     .replaceAll("]]>", "")
-    .replaceAll(/&#(\d+);/g, (_, code: string) =>
-      String.fromCodePoint(Number(code))
+    .replaceAll(/&#(?<code>\d+);/gu, (_, code: string) => String.fromCodePoint(Number(code)))
+    .replaceAll(/&#x(?<code>[\da-f]+);/giu, (_, code: string) =>
+      String.fromCodePoint(Number.parseInt(code, 16)),
     )
-    .replaceAll(/&#x([\da-f]+);/gi, (_, code: string) =>
-      String.fromCodePoint(Number.parseInt(code, 16))
-    )
-    .replaceAll(
-      /&([a-z]+);/gi,
-      (entity, name: string) => entityMap[name] ?? entity
-    )
+    .replaceAll(/&(?<name>[a-z]+);/giu, (entity, name: string) => entityMap[name] ?? entity)
     .trim();
 
 const readTag = (xml: string, tag: string): string | undefined => {
-  const escaped = tag.replaceAll(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  const match = new RegExp(`<${escaped}>([\\s\\S]*?)</${escaped}>`).exec(xml);
+  const escaped = tag.replaceAll(/[.*+?^${}()|[\]\\]/gu, "\\$&");
+  const match = new RegExp(`<${escaped}>(?<value>[\\s\\S]*?)</${escaped}>`, "u").exec(xml);
   const value = match?.[1];
   if (!value) {
     return undefined;
@@ -61,39 +52,39 @@ const readTag = (xml: string, tag: string): string | undefined => {
 };
 
 const readBlocks = (xml: string, tag: string): string[] => {
-  const escaped = tag.replaceAll(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  return [
-    ...xml.matchAll(new RegExp(`<${escaped}>([\\s\\S]*?)</${escaped}>`, "g")),
-  ].map((match) => match[1] ?? "");
+  const escaped = tag.replaceAll(/[.*+?^${}()|[\]\\]/gu, "\\$&");
+  return [...xml.matchAll(new RegExp(`<${escaped}>(?<value>[\\s\\S]*?)</${escaped}>`, "gu"))].map(
+    (match) => match[1] ?? "",
+  );
 };
 
 const normalizeNewsItem = (block: string): TrendingRssNewsItem =>
   validateSchema({
-    endpoint: "experimental.trendingRss.response.newsItem",
-    schema: trendingRssNewsItemSchema,
     data: {
-      title: readTag(block, "ht:news_item_title"),
-      url: readTag(block, "ht:news_item_url"),
-      source: readTag(block, "ht:news_item_source"),
       picture: readTag(block, "ht:news_item_picture"),
       snippet: readTag(block, "ht:news_item_snippet"),
+      source: readTag(block, "ht:news_item_source"),
+      title: readTag(block, "ht:news_item_title"),
+      url: readTag(block, "ht:news_item_url"),
     },
+    endpoint: "experimental.trendingRss.response.newsItem",
+    schema: trendingRssNewsItemSchema,
   });
 
 const normalizeItem = (block: string): TrendingRssItem =>
   validateSchema({
-    endpoint: "experimental.trendingRss.response.item",
-    schema: trendingRssItemSchema,
     data: {
-      title: readTag(block, "title"),
       approxTraffic: readTag(block, "ht:approx_traffic"),
       description: readTag(block, "description"),
       link: readTag(block, "link"),
-      pubDate: readTag(block, "pubDate"),
+      news: readBlocks(block, "ht:news_item").map(normalizeNewsItem),
       picture: readTag(block, "ht:picture"),
       pictureSource: readTag(block, "ht:picture_source"),
-      news: readBlocks(block, "ht:news_item").map(normalizeNewsItem),
+      pubDate: readTag(block, "pubDate"),
+      title: readTag(block, "title"),
     },
+    endpoint: "experimental.trendingRss.response.item",
+    schema: trendingRssItemSchema,
   });
 
 /** Parses and validates Google Trends RSS XML into normalized items. */
@@ -108,9 +99,9 @@ export const parseTrendingRss = (xml: string): readonly TrendingRssItem[] =>
     }
 
     return validateSchema({
+      data: itemBlocks.map(normalizeItem),
       endpoint: "experimental.trendingRss.response",
       schema: trendingRssResponseSchema,
-      data: itemBlocks.map(normalizeItem),
     });
   })();
 
@@ -118,12 +109,12 @@ export const parseTrendingRss = (xml: string): readonly TrendingRssItem[] =>
 export const trendingRssEndpoint = async (
   ctx: EndpointContext,
   input: unknown = {},
-  options?: EndpointDebugOptions
+  options?: EndpointDebugOptions,
 ): Promise<TrendingRssResult> => {
   const request = validateSchema({
+    data: input,
     endpoint: "experimental.trendingRss.request",
     schema: trendingRssRequestSchema,
-    data: input,
   });
 
   const responseText = await ctx.requestText({
@@ -135,10 +126,10 @@ export const trendingRssEndpoint = async (
   });
 
   return withOptionalRaw({
-    options,
     data: {
       items: parseTrendingRss(responseText),
     },
+    options,
     raw: responseText,
   });
 };

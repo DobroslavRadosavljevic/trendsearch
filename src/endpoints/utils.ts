@@ -7,8 +7,7 @@ export const formatDateWithoutDashes = (date: Date): string => {
   return `${year}${month}${day}`;
 };
 
-export const toLanguageCode = (hl: string): string =>
-  hl.split("-")[0]?.toLowerCase() || "en";
+export const toLanguageCode = (hl: string): string => hl.split("-")[0]?.toLowerCase() || "en";
 
 export const buildComparisonItems = (args: {
   endpoint: string;
@@ -23,24 +22,23 @@ export const buildComparisonItems = (args: {
   }
 
   if (typeof geo === "string") {
-    return keywords.map((keyword) => ({ keyword, geo, time }));
+    return keywords.map((keyword) => ({ geo, keyword, time }));
   }
 
   if (geo.length === 1) {
-    return keywords.map((keyword) => ({ keyword, geo: geo[0], time }));
+    return keywords.map((keyword) => ({ geo: geo[0], keyword, time }));
   }
 
   if (geo.length !== keywords.length) {
     throw new UnexpectedResponseError({
       endpoint: args.endpoint,
-      message:
-        "When geo is an array, it must have length 1 or match the number of keywords.",
+      message: "When geo is an array, it must have length 1 or match the number of keywords.",
     });
   }
 
   return keywords.map((keyword, index) => ({
-    keyword,
     geo: geo[index],
+    keyword,
     time,
   }));
 };

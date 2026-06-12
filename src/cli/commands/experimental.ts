@@ -16,265 +16,237 @@ import {
 /** Experimental endpoint commands grouped under `trendsearch experimental`. */
 export const experimentalCommands: EndpointCommandDefinition[] = [
   {
-    id: "experimental.interestOverTimeMultirange",
-    path: ["experimental", "interest-over-time-multirange"],
-    summary: "Fetch experimental interest over time (multirange).",
-    requestSchema: schemas.interestOverTimeMultirangeRequestSchema,
-    options: [
-      ...exploreLikeOptions.filter((option) => option.key !== "time"),
-      {
-        key: "ranges",
-        flags: "--ranges <ranges>",
-        description: "Comma-separated time ranges.",
-        type: "string-array",
-      },
-    ],
-    args: [{ label: "[keyword]", description: "Keyword." }],
+    args: [{ description: "Keyword.", label: "[keyword]" }],
     buildRequest: buildMultirangeRequest,
+    id: "experimental.interestOverTimeMultirange",
     invoke: (client, request, debug) =>
       client.experimental.interestOverTimeMultirange(
-        asRequest<
-          Parameters<
-            TrendSearchClient["experimental"]["interestOverTimeMultirange"]
-          >[0]
-        >(request),
-        debug
+        asRequest<Parameters<TrendSearchClient["experimental"]["interestOverTimeMultirange"]>[0]>(
+          request,
+        ),
+        debug,
       ),
-  },
-  {
-    id: "experimental.interestOverTimeCsv",
-    path: ["experimental", "interest-over-time-csv"],
-    summary: "Fetch experimental interest over time CSV.",
-    requestSchema: schemas.interestOverTimeRequestSchema,
-    options: exploreLikeOptions,
-    args: [{ label: "[keywords...]", description: "Keyword list." }],
-    buildRequest: buildExploreLikeRequest,
-    invoke: (client, request, debug) =>
-      client.experimental.interestOverTimeCsv(
-        asRequest<
-          Parameters<
-            TrendSearchClient["experimental"]["interestOverTimeCsv"]
-          >[0]
-        >(request),
-        debug
-      ),
-  },
-  {
-    id: "experimental.interestOverTimeMultirangeCsv",
-    path: ["experimental", "interest-over-time-multirange-csv"],
-    summary: "Fetch experimental interest over time multirange CSV.",
-    requestSchema: schemas.interestOverTimeMultirangeRequestSchema,
     options: [
       ...exploreLikeOptions.filter((option) => option.key !== "time"),
       {
-        key: "ranges",
-        flags: "--ranges <ranges>",
         description: "Comma-separated time ranges.",
+        flags: "--ranges <ranges>",
+        key: "ranges",
         type: "string-array",
       },
     ],
-    args: [{ label: "[keyword]", description: "Keyword." }],
+    path: ["experimental", "interest-over-time-multirange"],
+    requestSchema: schemas.interestOverTimeMultirangeRequestSchema,
+    summary: "Fetch experimental interest over time (multirange).",
+  },
+  {
+    args: [{ description: "Keyword list.", label: "[keywords...]" }],
+    buildRequest: buildExploreLikeRequest,
+    id: "experimental.interestOverTimeCsv",
+    invoke: (client, request, debug) =>
+      client.experimental.interestOverTimeCsv(
+        asRequest<Parameters<TrendSearchClient["experimental"]["interestOverTimeCsv"]>[0]>(request),
+        debug,
+      ),
+    options: exploreLikeOptions,
+    path: ["experimental", "interest-over-time-csv"],
+    requestSchema: schemas.interestOverTimeRequestSchema,
+    summary: "Fetch experimental interest over time CSV.",
+  },
+  {
+    args: [{ description: "Keyword.", label: "[keyword]" }],
     buildRequest: buildMultirangeRequest,
+    id: "experimental.interestOverTimeMultirangeCsv",
     invoke: (client, request, debug) =>
       client.experimental.interestOverTimeMultirangeCsv(
         asRequest<
-          Parameters<
-            TrendSearchClient["experimental"]["interestOverTimeMultirangeCsv"]
-          >[0]
+          Parameters<TrendSearchClient["experimental"]["interestOverTimeMultirangeCsv"]>[0]
         >(request),
-        debug
+        debug,
       ),
-  },
-  {
-    id: "experimental.interestByRegionCsv",
-    path: ["experimental", "interest-by-region-csv"],
-    summary: "Fetch experimental interest by region CSV.",
-    requestSchema: schemas.interestByRegionRequestSchema,
     options: [
-      ...exploreLikeOptions,
+      ...exploreLikeOptions.filter((option) => option.key !== "time"),
       {
-        key: "resolution",
-        flags: "--resolution <resolution>",
-        description: "Geo resolution (COUNTRY, REGION, CITY, DMA).",
-        type: "string",
-        choices: ["COUNTRY", "REGION", "CITY", "DMA"],
+        description: "Comma-separated time ranges.",
+        flags: "--ranges <ranges>",
+        key: "ranges",
+        type: "string-array",
       },
     ],
-    args: [{ label: "[keywords...]", description: "Keyword list." }],
+    path: ["experimental", "interest-over-time-multirange-csv"],
+    requestSchema: schemas.interestOverTimeMultirangeRequestSchema,
+    summary: "Fetch experimental interest over time multirange CSV.",
+  },
+  {
+    args: [{ description: "Keyword list.", label: "[keywords...]" }],
     buildRequest: (ctx) => ({
       ...(buildExploreLikeRequest(ctx) as Record<string, unknown>),
       resolution: readString(ctx.options.resolution),
     }),
+    id: "experimental.interestByRegionCsv",
     invoke: (client, request, debug) =>
       client.experimental.interestByRegionCsv(
-        asRequest<
-          Parameters<
-            TrendSearchClient["experimental"]["interestByRegionCsv"]
-          >[0]
-        >(request),
-        debug
+        asRequest<Parameters<TrendSearchClient["experimental"]["interestByRegionCsv"]>[0]>(request),
+        debug,
       ),
-  },
-  {
-    id: "experimental.relatedQueriesCsv",
-    path: ["experimental", "related-queries-csv"],
-    summary: "Fetch experimental related queries CSV.",
-    requestSchema: schemas.relatedQueriesRequestSchema,
-    options: exploreLikeOptions,
-    args: [{ label: "[keywords...]", description: "Keyword list." }],
-    buildRequest: buildExploreLikeRequest,
-    invoke: (client, request, debug) =>
-      client.experimental.relatedQueriesCsv(
-        asRequest<
-          Parameters<TrendSearchClient["experimental"]["relatedQueriesCsv"]>[0]
-        >(request),
-        debug
-      ),
-  },
-  {
-    id: "experimental.relatedTopicsCsv",
-    path: ["experimental", "related-topics-csv"],
-    summary: "Fetch experimental related topics CSV.",
-    requestSchema: schemas.relatedTopicsRequestSchema,
-    options: exploreLikeOptions,
-    args: [{ label: "[keywords...]", description: "Keyword list." }],
-    buildRequest: buildExploreLikeRequest,
-    invoke: (client, request, debug) =>
-      client.experimental.relatedTopicsCsv(
-        asRequest<
-          Parameters<TrendSearchClient["experimental"]["relatedTopicsCsv"]>[0]
-        >(request),
-        debug
-      ),
-  },
-  {
-    id: "experimental.trendingNow",
-    path: ["experimental", "trending-now"],
-    summary: "Fetch experimental trending now topics.",
-    requestSchema: schemas.trendingNowRequestSchema,
     options: [
+      ...exploreLikeOptions,
       {
-        key: "geo",
-        flags: "--geo <geo>",
-        description: "Geo code.",
+        choices: ["COUNTRY", "REGION", "CITY", "DMA"],
+        description: "Geo resolution (COUNTRY, REGION, CITY, DMA).",
+        flags: "--resolution <resolution>",
+        key: "resolution",
         type: "string",
-      },
-      {
-        key: "language",
-        flags: "--language <language>",
-        description: "Language code.",
-        type: "string",
-      },
-      {
-        key: "hours",
-        flags: "--hours <hours>",
-        description: "Window in hours.",
-        type: "number",
       },
     ],
+    path: ["experimental", "interest-by-region-csv"],
+    requestSchema: schemas.interestByRegionRequestSchema,
+    summary: "Fetch experimental interest by region CSV.",
+  },
+  {
+    args: [{ description: "Keyword list.", label: "[keywords...]" }],
+    buildRequest: buildExploreLikeRequest,
+    id: "experimental.relatedQueriesCsv",
+    invoke: (client, request, debug) =>
+      client.experimental.relatedQueriesCsv(
+        asRequest<Parameters<TrendSearchClient["experimental"]["relatedQueriesCsv"]>[0]>(request),
+        debug,
+      ),
+    options: exploreLikeOptions,
+    path: ["experimental", "related-queries-csv"],
+    requestSchema: schemas.relatedQueriesRequestSchema,
+    summary: "Fetch experimental related queries CSV.",
+  },
+  {
+    args: [{ description: "Keyword list.", label: "[keywords...]" }],
+    buildRequest: buildExploreLikeRequest,
+    id: "experimental.relatedTopicsCsv",
+    invoke: (client, request, debug) =>
+      client.experimental.relatedTopicsCsv(
+        asRequest<Parameters<TrendSearchClient["experimental"]["relatedTopicsCsv"]>[0]>(request),
+        debug,
+      ),
+    options: exploreLikeOptions,
+    path: ["experimental", "related-topics-csv"],
+    requestSchema: schemas.relatedTopicsRequestSchema,
+    summary: "Fetch experimental related topics CSV.",
+  },
+  {
     args: [],
     buildRequest: (ctx) => ({
       geo: readString(ctx.options.geo),
-      language: readString(ctx.options.language),
       hours: readNumber(ctx.options.hours),
+      language: readString(ctx.options.language),
     }),
+    id: "experimental.trendingNow",
     invoke: (client, request, debug) =>
       client.experimental.trendingNow(
-        asRequest<
-          Parameters<TrendSearchClient["experimental"]["trendingNow"]>[0]
-        >(request),
-        debug
+        asRequest<Parameters<TrendSearchClient["experimental"]["trendingNow"]>[0]>(request),
+        debug,
       ),
-  },
-  {
-    id: "experimental.trendingArticles",
-    path: ["experimental", "trending-articles"],
-    summary: "Fetch experimental trending articles.",
-    requestSchema: schemas.trendingArticlesRequestSchema,
     options: [
       {
-        key: "articleKey",
-        flags: "--article-key <key>",
+        description: "Geo code.",
+        flags: "--geo <geo>",
+        key: "geo",
+        type: "string",
+      },
+      {
+        description: "Language code.",
+        flags: "--language <language>",
+        key: "language",
+        type: "string",
+      },
+      {
+        description: "Window in hours.",
+        flags: "--hours <hours>",
+        key: "hours",
+        type: "number",
+      },
+    ],
+    path: ["experimental", "trending-now"],
+    requestSchema: schemas.trendingNowRequestSchema,
+    summary: "Fetch experimental trending now topics.",
+  },
+  {
+    args: [],
+    buildRequest: (ctx) => ({
+      articleCount: readNumber(ctx.options.articleCount),
+      articleKeys: toRawStringArray(ctx.options.articleKey).map(parseArticleKey),
+    }),
+    id: "experimental.trendingArticles",
+    invoke: (client, request, debug) =>
+      client.experimental.trendingArticles(
+        asRequest<Parameters<TrendSearchClient["experimental"]["trendingArticles"]>[0]>(request),
+        debug,
+      ),
+    options: [
+      {
         description: "Article key tuple.",
+        flags: "--article-key <key>",
+        key: "articleKey",
         type: "string-array-raw",
       },
       {
-        key: "articleCount",
-        flags: "--article-count <count>",
         description: "Maximum article count.",
+        flags: "--article-count <count>",
+        key: "articleCount",
         type: "number",
       },
     ],
-    args: [],
-    buildRequest: (ctx) => ({
-      articleKeys: toRawStringArray(ctx.options.articleKey).map(
-        parseArticleKey
-      ),
-      articleCount: readNumber(ctx.options.articleCount),
-    }),
-    invoke: (client, request, debug) =>
-      client.experimental.trendingArticles(
-        asRequest<
-          Parameters<TrendSearchClient["experimental"]["trendingArticles"]>[0]
-        >(request),
-        debug
-      ),
+    path: ["experimental", "trending-articles"],
+    requestSchema: schemas.trendingArticlesRequestSchema,
+    summary: "Fetch experimental trending articles.",
   },
   {
-    id: "experimental.trendingRss",
-    path: ["experimental", "trending-rss"],
-    summary: "Fetch experimental trending RSS entries.",
-    requestSchema: schemas.trendingRssRequestSchema,
-    options: [
-      {
-        key: "geo",
-        flags: "--geo <geo>",
-        description: "Geo code.",
-        type: "string",
-      },
-    ],
     args: [],
     buildRequest: (ctx) => ({
       geo: readString(ctx.options.geo),
     }),
+    id: "experimental.trendingRss",
     invoke: (client, request, debug) =>
       client.experimental.trendingRss(
-        asRequest<
-          Parameters<TrendSearchClient["experimental"]["trendingRss"]>[0]
-        >(request),
-        debug
+        asRequest<Parameters<TrendSearchClient["experimental"]["trendingRss"]>[0]>(request),
+        debug,
       ),
+    options: [
+      {
+        description: "Geo code.",
+        flags: "--geo <geo>",
+        key: "geo",
+        type: "string",
+      },
+    ],
+    path: ["experimental", "trending-rss"],
+    requestSchema: schemas.trendingRssRequestSchema,
+    summary: "Fetch experimental trending RSS entries.",
   },
   {
-    id: "experimental.geoPicker",
-    path: ["experimental", "geo-picker"],
-    summary: "Fetch experimental geo picker.",
-    requestSchema: pickerRequestSchema,
-    options: [],
     args: [],
     buildRequest: () => ({}),
+    id: "experimental.geoPicker",
     invoke: (client, request, debug) =>
       client.experimental.geoPicker(
-        asRequest<
-          Parameters<TrendSearchClient["experimental"]["geoPicker"]>[0]
-        >(request),
-        debug
+        asRequest<Parameters<TrendSearchClient["experimental"]["geoPicker"]>[0]>(request),
+        debug,
       ),
+    options: [],
+    path: ["experimental", "geo-picker"],
+    requestSchema: pickerRequestSchema,
+    summary: "Fetch experimental geo picker.",
   },
   {
-    id: "experimental.categoryPicker",
-    path: ["experimental", "category-picker"],
-    summary: "Fetch experimental category picker.",
-    requestSchema: pickerRequestSchema,
-    options: [],
     args: [],
     buildRequest: () => ({}),
+    id: "experimental.categoryPicker",
     invoke: (client, request, debug) =>
       client.experimental.categoryPicker(
-        asRequest<
-          Parameters<TrendSearchClient["experimental"]["categoryPicker"]>[0]
-        >(request),
-        debug
+        asRequest<Parameters<TrendSearchClient["experimental"]["categoryPicker"]>[0]>(request),
+        debug,
       ),
+    options: [],
+    path: ["experimental", "category-picker"],
+    requestSchema: pickerRequestSchema,
+    summary: "Fetch experimental category picker.",
   },
 ];

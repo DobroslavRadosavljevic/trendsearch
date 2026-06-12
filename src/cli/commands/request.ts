@@ -39,7 +39,7 @@ export const readDateLike = (value: unknown): number | string | undefined => {
     return undefined;
   }
 
-  if (/^\d+$/.test(trimmed)) {
+  if (/^\d+$/u.test(trimmed)) {
     const parsed = Number(trimmed);
     if (Number.isFinite(parsed)) {
       return parsed;
@@ -58,7 +58,7 @@ export const toStringArray = (value: unknown): string[] => {
         item
           .split(",")
           .map((part) => part.trim())
-          .filter((part) => part.length > 0)
+          .filter((part) => part.length > 0),
       );
   }
 
@@ -107,8 +107,8 @@ export const parseArticleKey = (value: string): ArticleKey => {
       parsed = JSON.parse(trimmed) as unknown;
     } catch {
       throw new CliUsageError({
-        message: `Invalid article key JSON: ${value}`,
         details: { value },
+        message: `Invalid article key JSON: ${value}`,
       });
     }
 
@@ -125,31 +125,31 @@ export const parseArticleKey = (value: string): ArticleKey => {
     }
 
     throw new CliUsageError({
-      message: `Invalid article key JSON: ${value}`,
       details: { value },
+      message: `Invalid article key JSON: ${value}`,
     });
   }
 
   const parts = trimmed.split(",").map((part) => part.trim());
   if (parts.length !== 3) {
     throw new CliUsageError({
-      message: `Invalid article key: ${value}`,
       details: { value },
+      message: `Invalid article key: ${value}`,
     });
   }
 
   const index = Number(parts[0]);
   if (!Number.isFinite(index)) {
     throw new CliUsageError({
-      message: `Invalid article key index: ${parts[0]}`,
       details: { value },
+      message: `Invalid article key index: ${parts[0]}`,
     });
   }
 
   if ((parts[1] ?? "").length === 0 || (parts[2] ?? "").length === 0) {
     throw new CliUsageError({
-      message: `Invalid article key: tuple string fields cannot be empty.`,
       details: { value },
+      message: `Invalid article key: tuple string fields cannot be empty.`,
     });
   }
 
@@ -160,18 +160,18 @@ export const parseArticleKey = (value: string): ArticleKey => {
 export const buildExploreLikeRequest = (ctx: BuildRequestContext): unknown => {
   const keywords = toStringArray(ctx.positionals[0]);
   return {
-    keywords,
-    geo: withGeo(toStringArray(ctx.options.geo)),
-    time: readString(ctx.options.time),
     category: readNumber(ctx.options.category),
+    geo: withGeo(toStringArray(ctx.options.geo)),
+    keywords,
     property: readString(ctx.options.property),
+    time: readString(ctx.options.time),
   };
 };
 
 /** Builds the request shape for Google Trends multi-range widgets. */
 export const buildMultirangeRequest = (ctx: BuildRequestContext): unknown => ({
-  keyword: readString(ctx.positionals[0]),
-  ranges: toStringArray(ctx.options.ranges).map((time) => ({ time })),
   category: readNumber(ctx.options.category),
+  keyword: readString(ctx.positionals[0]),
   property: readString(ctx.options.property),
+  ranges: toStringArray(ctx.options.ranges).map((time) => ({ time })),
 });

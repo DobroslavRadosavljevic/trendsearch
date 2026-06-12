@@ -1,30 +1,14 @@
-import type {
-  CreateClientConfig,
-  TrendSearchClient,
-} from "../../client/public-types";
+import type { CreateClientConfig, TrendSearchClient } from "../../client/public-types";
 import type { EndpointCommandDefinition } from "../commands";
 
-import {
-  type CliConfigStore,
-  type GlobalFlagOptions,
-  resolveGlobalOptions,
-  toCreateClientConfig,
-} from "../config";
+import { resolveGlobalOptions, toCreateClientConfig } from "../config";
+import type { CliConfigStore, GlobalFlagOptions } from "../config";
 import { normalizeCliError } from "../errors";
 import { createCliExitSignal } from "../exit";
-import {
-  type CliIo,
-  type OutputMode,
-  createStderrSpinner,
-  writeErrorEnvelope,
-  writeSuccessEnvelope,
-} from "../output";
+import { createStderrSpinner, writeErrorEnvelope, writeSuccessEnvelope } from "../output";
+import type { CliIo, OutputMode } from "../output";
 import { extractGlobalFlags } from "./flags";
-import {
-  loadInputPayload,
-  parseRequestWithSchema,
-  withCommonRequestDefaults,
-} from "./payload";
+import { loadInputPayload, parseRequestWithSchema, withCommonRequestDefaults } from "./payload";
 
 const createEndpointEnvelope = (args: {
   endpoint: string;
@@ -41,19 +25,17 @@ const createEndpointEnvelope = (args: {
   };
 
   return {
-    ok: true as const,
-    endpoint: args.endpoint,
-    request: args.request,
     data: endpointResult.data,
+    endpoint: args.endpoint,
     meta: {
       command: args.command,
       durationMs: args.durationMs,
-      timestamp: new Date().toISOString(),
       output: args.output,
+      timestamp: new Date().toISOString(),
     },
-    ...(args.includeRaw && endpointResult.raw !== undefined
-      ? { raw: endpointResult.raw }
-      : {}),
+    ok: true as const,
+    request: args.request,
+    ...(args.includeRaw && endpointResult.raw !== undefined ? { raw: endpointResult.raw } : {}),
   };
 };
 
@@ -73,10 +55,10 @@ export const executeEndpointCommand = async (args: {
 }): Promise<void> => {
   const globalFlags = extractGlobalFlags(args.options);
   const resolvedGlobal = resolveGlobalOptions({
-    flags: globalFlags as GlobalFlagOptions,
     env: args.env,
-    store: args.configStore,
+    flags: globalFlags as GlobalFlagOptions,
     stdoutIsTty: args.io.stdout.isTTY === true,
+    store: args.configStore,
   });
 
   if (args.forcedOutput) {
@@ -88,8 +70,8 @@ export const executeEndpointCommand = async (args: {
   }
 
   const spinner = createStderrSpinner({
-    io: args.io,
     enabled: resolvedGlobal.spinner && resolvedGlobal.output === "pretty",
+    io: args.io,
   });
 
   spinner.start(`Running ${args.definition.path.join(" ")}...`);
@@ -103,13 +85,13 @@ export const executeEndpointCommand = async (args: {
             stdin: args.stdin,
           })
         : args.definition.buildRequest({
-            positionals: args.positionals,
             options: args.options,
+            positionals: args.positionals,
           }));
 
     const requestWithCommonDefaults = withCommonRequestDefaults({
-      request: requestPayload,
       hl: resolvedGlobal.hl,
+      request: requestPayload,
       tz: resolvedGlobal.tz,
     });
 
@@ -129,25 +111,25 @@ export const executeEndpointCommand = async (args: {
     spinner.stop(`Completed ${args.definition.path.join(" ")}.`);
 
     writeSuccessEnvelope({
-      io: args.io,
-      mode: resolvedGlobal.output,
       envelope: createEndpointEnvelope({
+        command: args.definition.path.join(" "),
+        durationMs,
         endpoint: args.definition.id,
+        includeRaw: resolvedGlobal.raw,
+        output: resolvedGlobal.output,
         request,
         result,
-        command: args.definition.path.join(" "),
-        output: resolvedGlobal.output,
-        durationMs,
-        includeRaw: resolvedGlobal.raw,
       }),
+      io: args.io,
+      mode: resolvedGlobal.output,
     });
   } catch (error) {
     spinner.fail(`Failed ${args.definition.path.join(" ")}.`);
     const normalized = normalizeCliError(error);
     writeErrorEnvelope({
+      error: normalized,
       io: args.io,
       mode: resolvedGlobal.output,
-      error: normalized,
     });
     throw createCliExitSignal(normalized.exitCode);
   }
