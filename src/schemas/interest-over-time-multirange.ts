@@ -1,45 +1,66 @@
-import { z } from "zod";
+import { Schema } from "effect";
 
-import { exploreRequestSchema } from "./explore";
+import { commonRequestSchema, googlePropertySchema } from "./common";
 
-export const interestOverTimeMultirangeRequestSchema = exploreRequestSchema;
+const nonEmptyString = Schema.NonEmptyString;
 
-export const multirangeColumnDataSchema = z
-  .object({
-    time: z.string().optional(),
-    formattedTime: z.string().optional(),
-    value: z.union([z.number(), z.array(z.number())]).optional(),
-    formattedValue: z.union([z.string(), z.array(z.string())]).optional(),
-    hasData: z.boolean().optional(),
-  })
-  .passthrough();
+export const multirangeRangeSchema = Schema.Struct({
+  time: nonEmptyString,
+  geo: Schema.optional(nonEmptyString),
+});
 
-export const interestOverTimeMultirangePointSchema = z
-  .object({
-    time: z.string().optional(),
-    formattedTime: z.string().optional(),
-    columnData: z.array(multirangeColumnDataSchema).optional(),
-  })
-  .passthrough();
+export const interestOverTimeMultirangeRequestSchema = Schema.Struct({
+  ...commonRequestSchema.fields,
+  keyword: nonEmptyString,
+  ranges: Schema.NonEmptyArray(multirangeRangeSchema),
+  category: Schema.optional(Schema.Int.check(Schema.isGreaterThanOrEqualTo(0))),
+  property: Schema.optional(googlePropertySchema),
+});
 
-export const interestOverTimeMultirangeResponseSchema = z
-  .object({
-    default: z
-      .object({
-        timelineData: z.array(interestOverTimeMultirangePointSchema),
-        averages: z.array(z.number()).optional(),
-      })
-      .passthrough(),
-  })
-  .passthrough();
+export const multirangeColumnDataSchema = Schema.StructWithRest(
+  Schema.Struct({
+    time: Schema.optional(Schema.String),
+    formattedTime: Schema.optional(Schema.String),
+    value: Schema.optional(
+      Schema.Union([Schema.Number, Schema.Array(Schema.Number)])
+    ),
+    formattedValue: Schema.optional(
+      Schema.Union([Schema.String, Schema.Array(Schema.String)])
+    ),
+    hasData: Schema.optional(Schema.Boolean),
+  }),
+  [Schema.Record(Schema.String, Schema.Unknown)]
+);
 
-export type InterestOverTimeMultirangeRequest = z.infer<
-  typeof interestOverTimeMultirangeRequestSchema
->;
-export type MultirangeColumnData = z.infer<typeof multirangeColumnDataSchema>;
-export type InterestOverTimeMultirangePoint = z.infer<
-  typeof interestOverTimeMultirangePointSchema
->;
-export type InterestOverTimeMultirangeResponse = z.infer<
-  typeof interestOverTimeMultirangeResponseSchema
->;
+export const interestOverTimeMultirangePointSchema = Schema.StructWithRest(
+  Schema.Struct({
+    time: Schema.optional(Schema.String),
+    formattedTime: Schema.optional(Schema.String),
+    columnData: Schema.optional(Schema.Array(multirangeColumnDataSchema)),
+  }),
+  [Schema.Record(Schema.String, Schema.Unknown)]
+);
+
+const multirangeDefaultSchema = Schema.StructWithRest(
+  Schema.Struct({
+    timelineData: Schema.Array(interestOverTimeMultirangePointSchema),
+    averages: Schema.optional(Schema.Array(Schema.Number)),
+  }),
+  [Schema.Record(Schema.String, Schema.Unknown)]
+);
+
+export const interestOverTimeMultirangeResponseSchema = Schema.StructWithRest(
+  Schema.Struct({
+    default: multirangeDefaultSchema,
+  }),
+  [Schema.Record(Schema.String, Schema.Unknown)]
+);
+
+export type InterestOverTimeMultirangeRequest =
+  typeof interestOverTimeMultirangeRequestSchema.Type;
+export type MultirangeRange = typeof multirangeRangeSchema.Type;
+export type MultirangeColumnData = typeof multirangeColumnDataSchema.Type;
+export type InterestOverTimeMultirangePoint =
+  typeof interestOverTimeMultirangePointSchema.Type;
+export type InterestOverTimeMultirangeResponse =
+  typeof interestOverTimeMultirangeResponseSchema.Type;

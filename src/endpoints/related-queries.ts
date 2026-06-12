@@ -1,24 +1,23 @@
 import type { EndpointDebugOptions } from "../client/public-types";
 
 import { validateSchema } from "../core/http/validate-schema";
-import { selectWidget } from "../parsers/select-widget";
 import {
   relatedQueriesRequestSchema,
   relatedQueriesResponseSchema,
   type RelatedQueriesResponse,
   type RelatedQueryItem,
 } from "../schemas";
-import { exploreEndpoint } from "./explore";
 import {
   type EndpointContext,
   type EndpointResultWithRaw,
   resolveCommon,
   withOptionalRaw,
 } from "./shared";
+import { fetchExploreWidget } from "./widget";
 
 export interface RelatedQueriesData {
-  top: RelatedQueryItem[];
-  rising: RelatedQueryItem[];
+  top: readonly RelatedQueryItem[];
+  rising: readonly RelatedQueryItem[];
 }
 
 export type RelatedQueriesResult = EndpointResultWithRaw<
@@ -38,11 +37,11 @@ export const relatedQueriesEndpoint = async (
   });
 
   const common = resolveCommon(ctx, request);
-  const explore = await exploreEndpoint(ctx, request);
-  const widget = selectWidget({
+  const widget = await fetchExploreWidget({
+    ctx,
     endpoint: "relatedQueries",
-    widgets: explore.data.widgets,
-    id: "RELATED_QUERIES",
+    request,
+    widgetId: "RELATED_QUERIES",
   });
 
   const responseJson = await ctx.requestJson({

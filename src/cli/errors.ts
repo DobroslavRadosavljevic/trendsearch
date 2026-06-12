@@ -1,13 +1,15 @@
-import { CommanderError } from "commander";
+import { Data } from "effect";
+import { CliError } from "effect/unstable/cli";
 
 import {
-  EndpointUnavailableError,
-  RateLimitError,
-  SchemaValidationError,
-  TransportError,
-  UnexpectedResponseError,
+  isEndpointUnavailableError,
+  isRateLimitError,
+  isSchemaValidationError,
+  isTransportError,
+  isUnexpectedResponseError,
 } from "../errors";
 
+/** Stable CLI process exit codes. */
 export const EXIT_CODES = {
   ok: 0,
   unknown: 1,
@@ -18,67 +20,58 @@ export const EXIT_CODES = {
   schemaDrift: 6,
 } as const;
 
+/** Union of all CLI exit code values. */
 export type ExitCode = (typeof EXIT_CODES)[keyof typeof EXIT_CODES];
 
-export class CliUsageError extends Error {
-  public readonly details?: unknown;
+/** Error used for invalid CLI arguments, flags, input JSON, or request bodies. */
+export class CliUsageError extends Data.TaggedError("CliUsageError")<{
+  /** Human-readable diagnostic message. */
+  readonly message: string;
+  /** Optional structured details rendered in JSON/JSONL output modes. */
+  readonly details?: unknown;
+}> {}
 
-  constructor(message: string, details?: unknown) {
-    super(message);
-    this.name = "CliUsageError";
-    this.details = details;
-  }
-}
-
-const exitSignalSymbol = Symbol("CliExitSignal");
-
-export interface CliExitSignal {
-  [exitSignalSymbol]: true;
-  exitCode: ExitCode;
-}
-
-export const createCliExitSignal = (exitCode: ExitCode): CliExitSignal => ({
-  [exitSignalSymbol]: true,
-  exitCode,
-});
-
-export const isCliExitSignal = (value: unknown): value is CliExitSignal =>
-  typeof value === "object" &&
-  value !== null &&
-  exitSignalSymbol in value &&
-  (value as CliExitSignal)[exitSignalSymbol] === true;
-
+/** Serialized form of an error suitable for CLI output envelopes. */
 export interface NormalizedCliError {
+  /** Stable machine-readable error code. */
   code: string;
+  /** Human-readable error message. */
   message: string;
+  /** Optional structured metadata. */
   details?: unknown;
+  /** Process exit code associated with the error. */
   exitCode: ExitCode;
 }
 
 const fromUnknownError = (error: unknown): NormalizedCliError => {
-  if (error instanceof CliUsageError) {
+  if (
+    typeof error === "object" &&
+    error !== null &&
+    (error as { _tag?: unknown })._tag === "CliUsageError"
+  ) {
+    const usageError = error as CliUsageError;
     return {
       code: "USAGE_ERROR",
-      message: error.message,
-      details: error.details,
+      message: usageError.message,
+      details: usageError.details,
       exitCode: EXIT_CODES.usage,
     };
   }
 
-  if (error instanceof EndpointUnavailableError) {
+  if (isEndpointUnavailableError(error)) {
     return {
       code: error.code,
       message: error.message,
       details: {
         endpoint: error.endpoint,
         status: error.status,
-        replacements: error.replacements,
+        replacements: error.replacements ?? [],
       },
       exitCode: EXIT_CODES.endpointUnavailable,
     };
   }
 
-  if (error instanceof RateLimitError) {
+  if (isRateLimitError(error)) {
     return {
       code: error.code,
       message: error.message,
@@ -91,7 +84,7 @@ const fromUnknownError = (error: unknown): NormalizedCliError => {
     };
   }
 
-  if (error instanceof TransportError) {
+  if (isTransportError(error)) {
     return {
       code: error.code,
       message: error.message,
@@ -104,32 +97,28 @@ const fromUnknownError = (error: unknown): NormalizedCliError => {
     };
   }
 
-  if (
-    error instanceof SchemaValidationError ||
-    error instanceof UnexpectedResponseError
-  ) {
+  if (isSchemaValidationError(error) || isUnexpectedResponseError(error)) {
     return {
       code: error.code,
       message: error.message,
-      details:
-        error instanceof SchemaValidationError
-          ? {
-              endpoint: error.endpoint,
-              issues: error.issues,
-            }
-          : {
-              endpoint: error.endpoint,
-            },
+      details: isSchemaValidationError(error)
+        ? {
+            endpoint: error.endpoint,
+            issues: error.issues,
+          }
+        : {
+            endpoint: error.endpoint,
+          },
       exitCode: EXIT_CODES.schemaDrift,
     };
   }
 
-  if (error instanceof CommanderError) {
+  if (CliError.isCliError(error)) {
     return {
       code: "USAGE_ERROR",
       message: error.message,
       details: {
-        commanderCode: error.code,
+        cliTag: error._tag,
       },
       exitCode: EXIT_CODES.usage,
     };
@@ -150,9 +139,6 @@ const fromUnknownError = (error: unknown): NormalizedCliError => {
   };
 };
 
+/** Maps arbitrary thrown values to stable CLI error envelopes. */
 export const normalizeCliError = (error: unknown): NormalizedCliError =>
   fromUnknownError(error);
-
-export const isCommanderGracefulExit = (error: unknown): boolean =>
-  error instanceof CommanderError &&
-  (error.code === "commander.helpDisplayed" || error.exitCode === 0);

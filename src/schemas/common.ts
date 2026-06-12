@@ -1,6 +1,6 @@
-import { z } from "zod";
+import { Schema } from "effect";
 
-export const googlePropertySchema = z.enum([
+export const googlePropertySchema = Schema.Literals([
   "",
   "images",
   "news",
@@ -8,30 +8,38 @@ export const googlePropertySchema = z.enum([
   "froogle",
 ]);
 
-export const resolutionSchema = z.enum(["COUNTRY", "REGION", "CITY", "DMA"]);
+export const resolutionSchema = Schema.Literals([
+  "COUNTRY",
+  "REGION",
+  "CITY",
+  "DMA",
+]);
 
-export const commonRequestSchema = z.object({
-  hl: z.string().min(2).optional(),
-  tz: z.number().int().optional(),
+export const localeSchema = Schema.String.check(Schema.isMinLength(2));
+
+export const commonRequestSchema = Schema.Struct({
+  hl: Schema.optional(localeSchema),
+  tz: Schema.optional(Schema.Int),
 });
 
-export const topicSchema = z.object({
-  mid: z.string(),
-  title: z.string(),
-  type: z.string(),
+export const topicSchema = Schema.Struct({
+  mid: Schema.String,
+  title: Schema.String,
+  type: Schema.String,
 });
 
-export const exploreWidgetSchema = z
-  .object({
-    request: z.record(z.string(), z.unknown()),
-    token: z.string(),
-    id: z.string(),
-    title: z.string().optional(),
-    type: z.string().optional(),
-  })
-  .passthrough();
+export const exploreWidgetSchema = Schema.StructWithRest(
+  Schema.Struct({
+    request: Schema.optional(Schema.Record(Schema.String, Schema.Unknown)),
+    token: Schema.optional(Schema.String),
+    id: Schema.String,
+    title: Schema.optional(Schema.String),
+    type: Schema.optional(Schema.String),
+  }),
+  [Schema.Record(Schema.String, Schema.Unknown)]
+);
 
-export type GoogleProperty = z.infer<typeof googlePropertySchema>;
-export type Resolution = z.infer<typeof resolutionSchema>;
-export type Topic = z.infer<typeof topicSchema>;
-export type ExploreWidget = z.infer<typeof exploreWidgetSchema>;
+export type GoogleProperty = typeof googlePropertySchema.Type;
+export type Resolution = typeof resolutionSchema.Type;
+export type Topic = typeof topicSchema.Type;
+export type ExploreWidget = typeof exploreWidgetSchema.Type;

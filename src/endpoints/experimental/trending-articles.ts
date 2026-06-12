@@ -1,6 +1,7 @@
 import type { EndpointDebugOptions } from "../../client/public-types";
 
 import { validateSchema } from "../../core/http/validate-schema";
+import { UnexpectedResponseError } from "../../errors";
 import { extractBatchexecutePayload } from "../../parsers/parse-batchexecute";
 import {
   trendingArticleItemSchema,
@@ -39,6 +40,9 @@ const isArticleRow = (value: unknown): value is unknown[] =>
   typeof value[0] === "string" &&
   typeof value[1] === "string";
 
+const isArticleRows = (value: unknown[]): value is unknown[][] =>
+  value.length > 0 && value.every((item) => isArticleRow(item));
+
 const normalizeArticleRow = (
   row: unknown[],
   endpoint: string
@@ -56,7 +60,7 @@ const normalizeArticleRow = (
   });
 
 export interface TrendingArticlesData {
-  articles: TrendingArticleItem[];
+  articles: readonly TrendingArticleItem[];
 }
 
 export type TrendingArticlesResult = EndpointResultWithRaw<
@@ -76,19 +80,13 @@ const runTrendingArticlesEndpoint = async (args: {
     data: args.input,
   });
 
-  const serializedKeys = request.articleKeys
-    .map((key) => `[${key[0]},"${key[1]}","${key[2]}"]`)
-    .join(",");
+  const serializedPayload = JSON.stringify([
+    request.articleKeys,
+    request.articleCount,
+  ]);
 
   const fReq = JSON.stringify([
-    [
-      [
-        "w4opAf",
-        `[[${serializedKeys}],${request.articleCount}]`,
-        null,
-        "generic",
-      ],
-    ],
+    [["w4opAf", serializedPayload, null, "generic"]],
   ]);
 
   const responseText = await args.ctx.requestText({
@@ -108,10 +106,16 @@ const runTrendingArticlesEndpoint = async (args: {
   });
 
   const arrays = findDeepArrays(payload);
-  const rows =
-    arrays
-      .filter((array) => array.every((item) => isArticleRow(item)))
-      .toSorted((left, right) => right.length - left.length)[0] ?? [];
+  const [rows] = arrays
+    .filter(isArticleRows)
+    .toSorted((left, right) => right.length - left.length);
+
+  if (!rows) {
+    throw new UnexpectedResponseError({
+      endpoint: args.names.transport,
+      message: "Trending articles RPC payload did not contain article rows.",
+    });
+  }
 
   const normalized = rows.map((row) =>
     normalizeArticleRow(row, `${args.names.response}.item`)

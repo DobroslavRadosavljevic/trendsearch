@@ -6,6 +6,7 @@ dist
 .mcp.json
 
 .claude/
+.temp/
 
 # opensrc - source code for packages
 opensrc/

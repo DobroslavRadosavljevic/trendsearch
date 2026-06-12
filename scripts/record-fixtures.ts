@@ -1,7 +1,7 @@
 import { mkdir } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 
-import { EndpointUnavailableError, createClient } from "../src";
+import { createClient, isEndpointUnavailableError } from "../src";
 
 const root = resolve(import.meta.dir, "..");
 const fixturesRoot = join(root, "tests", "fixtures", "raw");
@@ -94,36 +94,6 @@ const main = async (): Promise<void> => {
   await writeJson("related-topics/ok.json", relatedTopics.raw);
   await pause();
 
-  try {
-    const dailyTrends = await client.dailyTrends(
-      { geo: "US" },
-      { debugRawResponse: true }
-    );
-    await writeJson("daily-trends/ok.json", dailyTrends.raw);
-    await pause();
-  } catch (error) {
-    if (error instanceof EndpointUnavailableError) {
-      console.warn("Skipping daily-trends fixture: endpoint unavailable.");
-    } else {
-      throw error;
-    }
-  }
-
-  try {
-    const realTimeTrends = await client.realTimeTrends(
-      { geo: "US" },
-      { debugRawResponse: true }
-    );
-    await writeJson("real-time-trends/ok.json", realTimeTrends.raw);
-    await pause();
-  } catch (error) {
-    if (error instanceof EndpointUnavailableError) {
-      console.warn("Skipping real-time-trends fixture: endpoint unavailable.");
-    } else {
-      throw error;
-    }
-  }
-
   const geoPicker = await client.experimental.geoPicker(
     {},
     { debugRawResponse: true }
@@ -138,18 +108,14 @@ const main = async (): Promise<void> => {
   await writeJson("category-picker/ok.json", categoryPicker.raw);
   await pause();
 
-  const topCharts = await client.experimental.topCharts(
-    {
-      geo: "GLOBAL",
-      date: new Date().getUTCFullYear(),
-    },
-    { debugRawResponse: true }
-  );
-  await writeJson("top-charts/ok.json", topCharts.raw);
-  await pause();
-
   const multirange = await client.experimental.interestOverTimeMultirange(
-    { keywords: ["typescript"], geo: "US", time: "today 3-m" },
+    {
+      keyword: "typescript",
+      ranges: [
+        { time: "2024-01-01 2024-02-01", geo: "US" },
+        { time: "2024-03-01 2024-04-01", geo: "US" },
+      ],
+    },
     { debugRawResponse: true }
   );
   await writeJson("interest-over-time-multirange/ok.json", multirange.raw);
@@ -172,7 +138,7 @@ const main = async (): Promise<void> => {
       }
     } catch (error) {
       if (
-        error instanceof EndpointUnavailableError ||
+        isEndpointUnavailableError(error) ||
         (error instanceof Error && error.message.includes("HTTP 401"))
       ) {
         console.warn(
@@ -200,7 +166,13 @@ const main = async (): Promise<void> => {
     filename: "interest-over-time-multirange.csv",
     task: () =>
       client.experimental.interestOverTimeMultirangeCsv(
-        { keywords: ["typescript"], geo: "US", time: "today 3-m" },
+        {
+          keyword: "typescript",
+          ranges: [
+            { time: "2024-01-01 2024-02-01", geo: "US" },
+            { time: "2024-03-01 2024-04-01", geo: "US" },
+          ],
+        },
         { debugRawResponse: true }
       ),
   });
@@ -234,26 +206,6 @@ const main = async (): Promise<void> => {
         { debugRawResponse: true }
       ),
   });
-
-  try {
-    const hotTrendsLegacy = await client.experimental.hotTrendsLegacy(
-      {},
-      { debugRawResponse: true }
-    );
-    await writeJson("hot-trends-legacy/ok.json", hotTrendsLegacy.raw);
-    await pause();
-  } catch (error) {
-    if (
-      error instanceof EndpointUnavailableError ||
-      (error instanceof Error &&
-        (error.message.includes("HTTP 401") ||
-          error.message.includes("HTTP 404")))
-    ) {
-      console.warn("Skipping hot-trends-legacy fixture: endpoint unavailable.");
-    } else {
-      throw error;
-    }
-  }
 
   const trendingNowText = await fetchRpcText({
     rpcId: "i0OFE",

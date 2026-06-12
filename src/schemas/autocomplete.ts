@@ -1,18 +1,20 @@
-import { z } from "zod";
+import { Schema } from "effect";
 
 import { commonRequestSchema, topicSchema } from "./common";
 
-export const autocompleteRequestSchema = commonRequestSchema.extend({
-  keyword: z.string().min(1),
+export const autocompleteRequestSchema = Schema.Struct({
+  ...commonRequestSchema.fields,
+  keyword: Schema.NonEmptyString,
 });
 
-export const autocompleteResponseSchema = z
-  .object({
-    default: z.object({
-      topics: z.array(topicSchema),
+export const autocompleteResponseSchema = Schema.StructWithRest(
+  Schema.Struct({
+    default: Schema.Struct({
+      topics: Schema.Array(topicSchema),
     }),
-  })
-  .passthrough();
+  }),
+  [Schema.Record(Schema.String, Schema.Unknown)]
+);
 
-export type AutocompleteRequest = z.infer<typeof autocompleteRequestSchema>;
-export type AutocompleteResponse = z.infer<typeof autocompleteResponseSchema>;
+export type AutocompleteRequest = typeof autocompleteRequestSchema.Type;
+export type AutocompleteResponse = typeof autocompleteResponseSchema.Type;

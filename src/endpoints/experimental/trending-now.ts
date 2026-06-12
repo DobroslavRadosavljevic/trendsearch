@@ -1,6 +1,7 @@
 import type { EndpointDebugOptions } from "../../client/public-types";
 
 import { validateSchema } from "../../core/http/validate-schema";
+import { UnexpectedResponseError } from "../../errors";
 import { extractBatchexecutePayload } from "../../parsers/parse-batchexecute";
 import {
   trendingNowItemSchema,
@@ -48,6 +49,14 @@ const isTrendingRow = (value: unknown): value is unknown[] =>
   value.length > 8 &&
   (typeof value[6] === "number" || typeof value[6] === "string");
 
+const isTrendingRows = (value: unknown[]): value is unknown[][] =>
+  value.length > 0 && value.every((item) => isTrendingRow(item));
+
+const toFiniteNumber = (value: unknown): number | unknown => {
+  const parsed = Number(value);
+  return Number.isFinite(parsed) ? parsed : value;
+};
+
 const normalizeTrendingRow = (
   row: unknown[],
   endpoint: string
@@ -70,8 +79,8 @@ const normalizeTrendingRow = (
     schema: trendingNowItemSchema,
     data: {
       keyword: row[0],
-      traffic: Number(row[6] ?? 0),
-      trafficGrowthRate: Number(row[8] ?? 0),
+      traffic: toFiniteNumber(row[6] ?? 0),
+      trafficGrowthRate: toFiniteNumber(row[8] ?? 0),
       activeTime: new Date(activeTimestamp * 1000).toISOString(),
       relatedKeywords,
       articleKeys,
@@ -97,15 +106,18 @@ const runTrendingNowEndpoint = async (args: {
     data: args.input,
   });
 
+  const serializedPayload = JSON.stringify([
+    null,
+    null,
+    request.geo,
+    0,
+    request.language,
+    request.hours,
+    1,
+  ]);
+
   const fReq = JSON.stringify([
-    [
-      [
-        "i0OFE",
-        `[null,null,"${request.geo}",0,"${request.language}",${request.hours},1]`,
-        null,
-        "generic",
-      ],
-    ],
+    [["i0OFE", serializedPayload, null, "generic"]],
   ]);
 
   const responseText = await args.ctx.requestText({
@@ -125,10 +137,16 @@ const runTrendingNowEndpoint = async (args: {
   });
 
   const arrays = findDeepArrays(payload);
-  const rows =
-    arrays
-      .filter((array) => array.every((item) => isTrendingRow(item)))
-      .toSorted((left, right) => right.length - left.length)[0] ?? [];
+  const [rows] = arrays
+    .filter(isTrendingRows)
+    .toSorted((left, right) => right.length - left.length);
+
+  if (!rows) {
+    throw new UnexpectedResponseError({
+      endpoint: args.names.transport,
+      message: "Trending now RPC payload did not contain trend rows.",
+    });
+  }
 
   const normalized = rows.map((row) =>
     normalizeTrendingRow(row, `${args.names.response}.item`)

@@ -1,36 +1,37 @@
-import { z } from "zod";
+import { Schema } from "effect";
 
-export const pickerRequestSchema = z
-  .object({
-    hl: z.string().min(2).optional(),
+export const pickerRequestSchema = Schema.optional(
+  Schema.Struct({
+    hl: Schema.optional(Schema.String.check(Schema.isMinLength(2))),
   })
-  .optional();
+);
 
-export const pickerNodeSchema = z
-  .object({
-    id: z.union([z.string(), z.number()]).optional(),
-    name: z.string().optional(),
-    type: z.string().optional(),
-    children: z.array(z.unknown()).optional(),
-  })
-  .passthrough();
+export const pickerNodeSchema = Schema.StructWithRest(
+  Schema.Struct({
+    id: Schema.optional(Schema.Union([Schema.String, Schema.Number])),
+    name: Schema.optional(Schema.String),
+    type: Schema.optional(Schema.String),
+    children: Schema.optional(Schema.Array(Schema.Unknown)),
+  }),
+  [Schema.Record(Schema.String, Schema.Unknown)]
+);
 
-export const geoPickerResponseSchema = z
-  .object({
-    children: z.array(pickerNodeSchema).optional(),
-  })
-  .passthrough();
+export const geoPickerResponseSchema = Schema.StructWithRest(
+  Schema.Struct({
+    children: Schema.optional(Schema.Array(pickerNodeSchema)),
+  }),
+  [Schema.Record(Schema.String, Schema.Unknown)]
+);
 
-export const categoryPickerResponseSchema = z
-  .object({
-    children: z.array(pickerNodeSchema).optional(),
-  })
-  .passthrough();
+export const categoryPickerResponseSchema = Schema.StructWithRest(
+  Schema.Struct({
+    children: Schema.optional(Schema.Array(pickerNodeSchema)),
+  }),
+  [Schema.Record(Schema.String, Schema.Unknown)]
+);
 
-export type GeoPickerRequest = z.infer<typeof pickerRequestSchema>;
-export type CategoryPickerRequest = z.infer<typeof pickerRequestSchema>;
-export type GeoPickerResponse = z.infer<typeof geoPickerResponseSchema>;
-export type CategoryPickerResponse = z.infer<
-  typeof categoryPickerResponseSchema
->;
-export type PickerNode = z.infer<typeof pickerNodeSchema>;
+export type GeoPickerRequest = typeof pickerRequestSchema.Type;
+export type CategoryPickerRequest = typeof pickerRequestSchema.Type;
+export type GeoPickerResponse = typeof geoPickerResponseSchema.Type;
+export type CategoryPickerResponse = typeof categoryPickerResponseSchema.Type;
+export type PickerNode = typeof pickerNodeSchema.Type;

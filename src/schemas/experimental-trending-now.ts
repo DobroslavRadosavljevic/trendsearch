@@ -1,27 +1,38 @@
-import { z } from "zod";
+import { Effect, Schema } from "effect";
 
-export const articleKeySchema = z.tuple([z.number(), z.string(), z.string()]);
+export const articleKeySchema = Schema.Tuple([
+  Schema.Number,
+  Schema.String,
+  Schema.String,
+]);
 
-export const trendingNowRequestSchema = z.object({
-  geo: z.string().min(1).default("US"),
-  language: z.string().min(2).default("en"),
-  hours: z
-    .union([z.literal(4), z.literal(24), z.literal(48), z.literal(168)])
-    .default(24),
+export const trendingNowRequestSchema = Schema.Struct({
+  geo: Schema.NonEmptyString.pipe(
+    Schema.optional,
+    Schema.withDecodingDefault(Effect.succeed("US"))
+  ),
+  language: Schema.String.check(Schema.isMinLength(2)).pipe(
+    Schema.optional,
+    Schema.withDecodingDefault(Effect.succeed("en"))
+  ),
+  hours: Schema.Literals([4, 24, 48, 168]).pipe(
+    Schema.optional,
+    Schema.withDecodingDefault(Effect.succeed(24))
+  ),
 });
 
-export const trendingNowItemSchema = z.object({
-  keyword: z.string(),
-  traffic: z.number(),
-  trafficGrowthRate: z.number(),
-  activeTime: z.string(),
-  relatedKeywords: z.array(z.string()),
-  articleKeys: z.array(articleKeySchema),
+export const trendingNowItemSchema = Schema.Struct({
+  keyword: Schema.String,
+  traffic: Schema.Number,
+  trafficGrowthRate: Schema.Number,
+  activeTime: Schema.String,
+  relatedKeywords: Schema.Array(Schema.String),
+  articleKeys: Schema.Array(articleKeySchema),
 });
 
-export const trendingNowResponseSchema = z.array(trendingNowItemSchema);
+export const trendingNowResponseSchema = Schema.Array(trendingNowItemSchema);
 
-export type ArticleKey = z.infer<typeof articleKeySchema>;
-export type TrendingNowRequest = z.infer<typeof trendingNowRequestSchema>;
-export type TrendingNowItem = z.infer<typeof trendingNowItemSchema>;
-export type TrendingNowResponse = z.infer<typeof trendingNowResponseSchema>;
+export type ArticleKey = typeof articleKeySchema.Type;
+export type TrendingNowRequest = typeof trendingNowRequestSchema.Type;
+export type TrendingNowItem = typeof trendingNowItemSchema.Type;
+export type TrendingNowResponse = typeof trendingNowResponseSchema.Type;

@@ -1,17 +1,21 @@
 import type { ExitCode, NormalizedCliError } from "./errors";
 
+/** Supported CLI output renderers. */
 export type OutputMode = "pretty" | "json" | "jsonl";
 
+/** Minimal writable stream contract used by CLI tests and runtime IO. */
 export interface WritableLike {
   write: (chunk: string) => unknown;
   isTTY?: boolean;
 }
 
+/** Injectable CLI IO streams. */
 export interface CliIo {
   stdout: WritableLike;
   stderr: WritableLike;
 }
 
+/** Successful endpoint execution envelope for JSON/JSONL output modes. */
 export interface SuccessEnvelope {
   ok: true;
   endpoint: string;
@@ -26,6 +30,7 @@ export interface SuccessEnvelope {
   raw?: unknown;
 }
 
+/** Error envelope for JSON/JSONL output modes. */
 export interface ErrorEnvelope {
   ok: false;
   error: {
@@ -41,9 +46,11 @@ const serializeJson = (value: unknown): string => `${JSON.stringify(value)}\n`;
 const serializePretty = (value: unknown): string =>
   `${JSON.stringify(value, null, 2)}\n`;
 
+/** Returns true when stdout can receive interactive pretty output. */
 export const isInteractiveStdout = (io: CliIo): boolean =>
   io.stdout.isTTY === true;
 
+/** Writes endpoint success output in pretty, JSON, or JSONL mode. */
 export const writeSuccessEnvelope = (args: {
   io: CliIo;
   mode: OutputMode;
@@ -57,6 +64,7 @@ export const writeSuccessEnvelope = (args: {
   args.io.stdout.write(serializeJson(args.envelope));
 };
 
+/** Writes normalized CLI errors in pretty, JSON, or JSONL mode. */
 export const writeErrorEnvelope = (args: {
   io: CliIo;
   mode: OutputMode;
@@ -89,6 +97,7 @@ export const writeErrorEnvelope = (args: {
   args.io.stdout.write(serializeJson(payload));
 };
 
+/** Writes arbitrary config/list payloads in pretty, JSON, or JSONL mode. */
 export const writeArbitraryOutput = (args: {
   io: CliIo;
   mode: OutputMode;
@@ -122,6 +131,7 @@ interface SpinnerHandle {
 
 const spinnerFrames = ["-", "\\", "|", "/"];
 
+/** Creates an stderr spinner that is silent for non-interactive output. */
 export const createStderrSpinner = (args: {
   io: CliIo;
   enabled: boolean;

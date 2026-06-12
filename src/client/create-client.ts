@@ -4,10 +4,9 @@ import type {
   RequestConfig,
 } from "./public-types";
 
-import { fetchGoogleJson, fetchText } from "../core/http/fetch-json";
+import { fetchGoogleJson, fetchText } from "../core/http/transport";
 import { RateLimiter } from "../core/resilience/rate-limiter";
 import { autocompleteEndpoint } from "../endpoints/autocomplete";
-import { dailyTrendsEndpoint } from "../endpoints/daily-trends";
 import { categoryPickerEndpoint } from "../endpoints/experimental/category-picker";
 import {
   interestByRegionCsvEndpoint,
@@ -17,23 +16,18 @@ import {
   relatedTopicsCsvEndpoint,
 } from "../endpoints/experimental/csv";
 import { geoPickerEndpoint } from "../endpoints/experimental/geo-picker";
-import { hotTrendsLegacyEndpoint } from "../endpoints/experimental/hot-trends-legacy";
 import { interestOverTimeMultirangeEndpoint } from "../endpoints/experimental/interest-over-time-multirange";
-import { topChartsEndpoint } from "../endpoints/experimental/top-charts";
-import {
-  experimentalTrendingArticlesEndpoint,
-  trendingArticlesEndpoint,
-} from "../endpoints/experimental/trending-articles";
-import {
-  experimentalTrendingNowEndpoint,
-  trendingNowEndpoint,
-} from "../endpoints/experimental/trending-now";
+import { experimentalTrendingArticlesEndpoint } from "../endpoints/experimental/trending-articles";
+import { experimentalTrendingNowEndpoint } from "../endpoints/experimental/trending-now";
+import { trendingRssEndpoint } from "../endpoints/experimental/trending-rss";
 import { exploreEndpoint } from "../endpoints/explore";
 import { interestByRegionEndpoint } from "../endpoints/interest-by-region";
 import { interestOverTimeEndpoint } from "../endpoints/interest-over-time";
-import { realTimeTrendsEndpoint } from "../endpoints/real-time-trends";
 import { relatedQueriesEndpoint } from "../endpoints/related-queries";
 import { relatedTopicsEndpoint } from "../endpoints/related-topics";
+import { trendingArticlesEndpoint } from "../endpoints/trending-articles";
+import { trendingNowEndpoint } from "../endpoints/trending-now";
+import { TransportError } from "../errors";
 
 const defaults = {
   timeoutMs: 15_000,
@@ -62,11 +56,20 @@ const ensureFetch = (
     return (input, init) => globalThis.fetch(input, init);
   }
 
-  throw new Error(
-    "No fetch implementation available. Provide createClient({ fetch })."
-  );
+  throw new TransportError({
+    message:
+      "No fetch implementation available. Provide createClient({ fetch }).",
+    url: "globalThis.fetch",
+  });
 };
 
+/**
+ * Creates a TrendSearch client with shared transport configuration.
+ *
+ * The returned methods are Promise-based and validate both requests and
+ * upstream responses with Effect Schema. Reuse one client when you want shared
+ * rate limiting, retry policy, cookies, locale defaults, or proxy behavior.
+ */
 export const createClient = (
   config: CreateClientConfig = {}
 ): TrendSearchClient => {
@@ -130,10 +133,6 @@ export const createClient = (
       relatedQueriesEndpoint(context, input, options),
     relatedTopics: (input, options) =>
       relatedTopicsEndpoint(context, input, options),
-    dailyTrends: (input, options) =>
-      dailyTrendsEndpoint(context, input, options),
-    realTimeTrends: (input, options) =>
-      realTimeTrendsEndpoint(context, input, options),
     trendingNow: (input, options) =>
       trendingNowEndpoint(context, input, options),
     trendingArticles: (input, options) =>
@@ -143,10 +142,11 @@ export const createClient = (
         experimentalTrendingNowEndpoint(context, input, options),
       trendingArticles: (input, options) =>
         experimentalTrendingArticlesEndpoint(context, input, options),
+      trendingRss: (input, options) =>
+        trendingRssEndpoint(context, input, options),
       geoPicker: (input, options) => geoPickerEndpoint(context, input, options),
       categoryPicker: (input, options) =>
         categoryPickerEndpoint(context, input, options),
-      topCharts: (input, options) => topChartsEndpoint(context, input, options),
       interestOverTimeMultirange: (input, options) =>
         interestOverTimeMultirangeEndpoint(context, input, options),
       interestOverTimeCsv: (input, options) =>
@@ -159,8 +159,6 @@ export const createClient = (
         relatedQueriesCsvEndpoint(context, input, options),
       relatedTopicsCsv: (input, options) =>
         relatedTopicsCsvEndpoint(context, input, options),
-      hotTrendsLegacy: (input, options) =>
-        hotTrendsLegacyEndpoint(context, input, options),
     },
   };
 };

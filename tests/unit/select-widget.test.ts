@@ -1,4 +1,4 @@
-import { describe, expect, it } from "bun:test";
+import { describe, expect, it } from "@effect/vitest";
 
 import { UnexpectedResponseError } from "../../src/errors";
 import { selectWidget } from "../../src/parsers/select-widget";

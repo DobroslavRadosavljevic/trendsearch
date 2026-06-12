@@ -15,7 +15,7 @@ import {
 } from "./shared";
 
 export interface AutocompleteData {
-  topics: Topic[];
+  topics: readonly Topic[];
 }
 
 export type AutocompleteResult = EndpointResultWithRaw<

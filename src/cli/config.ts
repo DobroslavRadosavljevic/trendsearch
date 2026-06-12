@@ -1,7 +1,12 @@
-import Conf from "conf";
+import { Effect } from "effect";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { homedir } from "node:os";
+import { dirname, join } from "node:path";
 
 import type { CreateClientConfig } from "../client/public-types";
 import type { OutputMode } from "./output";
+
+import { CliUsageError } from "./errors";
 
 export interface CliConfigStore {
   all: () => Record<string, unknown>;
@@ -15,26 +20,68 @@ export interface CreateCliConfigStoreOptions {
   cwd?: string;
 }
 
+const configFilePath = (cwd?: string): string =>
+  cwd
+    ? join(cwd, "cli.json")
+    : join(homedir(), ".config", "trendsearch", "cli.json");
+
+const readConfigFile = (path: string): Record<string, unknown> =>
+  Effect.runSync(
+    Effect.sync(() => {
+      if (!existsSync(path)) {
+        return {};
+      }
+
+      const text = readFileSync(path, "utf8");
+      if (text.trim().length === 0) {
+        return {};
+      }
+
+      const parsed = JSON.parse(text);
+      return parsed && typeof parsed === "object" && !Array.isArray(parsed)
+        ? (parsed as Record<string, unknown>)
+        : {};
+    })
+  );
+
+const writeConfigFile = (
+  path: string,
+  value: Record<string, unknown>
+): void => {
+  Effect.runSync(
+    Effect.sync(() => {
+      mkdirSync(dirname(path), { recursive: true });
+      writeFileSync(path, `${JSON.stringify(value, null, 2)}\n`, "utf8");
+    })
+  );
+};
+
 export const createCliConfigStore = (
   options: CreateCliConfigStoreOptions = {}
 ): CliConfigStore => {
-  const store = new Conf<Record<string, unknown>>({
-    projectName: "trendsearch",
-    configName: "cli",
-    cwd: options.cwd,
-  });
+  const path = configFilePath(options.cwd);
+  let store = readConfigFile(path);
 
   return {
-    all: () => ({ ...store.store }),
-    get: (key) => store.get(key),
+    all: () => ({ ...store }),
+    get: (key) => store[key],
     set: (key, value) => {
-      store.set(key, value);
+      store = {
+        ...store,
+        [key]: value,
+      };
+      writeConfigFile(path, store);
     },
     delete: (key) => {
-      store.delete(key);
+      const next = Object.fromEntries(
+        Object.entries(store).filter(([entryKey]) => entryKey !== key)
+      );
+      store = next;
+      writeConfigFile(path, store);
     },
     clear: () => {
-      store.clear();
+      store = {};
+      writeConfigFile(path, store);
     },
   };
 };
@@ -74,6 +121,20 @@ export interface ResolvedGlobalOptions {
 }
 
 const outputModes = new Set<OutputMode>(["pretty", "json", "jsonl"]);
+const storedConfigKeys = new Set([
+  "output",
+  "spinner",
+  "hl",
+  "tz",
+  "baseUrl",
+  "timeoutMs",
+  "maxRetries",
+  "retryBaseDelayMs",
+  "retryMaxDelayMs",
+  "maxConcurrent",
+  "minDelayMs",
+  "userAgent",
+]);
 
 const pickFirst = <T>(...values: (T | undefined)[]): T | undefined => {
   for (const value of values) {
@@ -128,6 +189,88 @@ const toOutputModeOrUndefined = (value: unknown): OutputMode | undefined => {
   }
 
   return value as OutputMode;
+};
+
+const requireNumber = (key: string, value: unknown): number => {
+  const parsed = toNumberOrUndefined(value);
+  if (parsed === undefined) {
+    throw new CliUsageError({
+      message: `Invalid config value for '${key}': expected a number.`,
+      details: { key, value },
+    });
+  }
+  return parsed;
+};
+
+const requireBoolean = (key: string, value: unknown): boolean => {
+  const parsed = toBooleanOrUndefined(value);
+  if (parsed === undefined) {
+    throw new CliUsageError({
+      message: `Invalid config value for '${key}': expected a boolean.`,
+      details: { key, value },
+    });
+  }
+  return parsed;
+};
+
+const requireString = (key: string, value: unknown): string => {
+  if (typeof value !== "string" || value.trim().length === 0) {
+    throw new CliUsageError({
+      message: `Invalid config value for '${key}': expected a non-empty string.`,
+      details: { key, value },
+    });
+  }
+  return value;
+};
+
+/** Validates and normalizes values accepted by `trendsearch config set`. */
+export const normalizeStoredConfigValue = (args: {
+  key: string;
+  value: unknown;
+}): unknown => {
+  if (!storedConfigKeys.has(args.key)) {
+    throw new CliUsageError({
+      message: `Unsupported config key '${args.key}'.`,
+      details: { key: args.key, supportedKeys: [...storedConfigKeys] },
+    });
+  }
+
+  switch (args.key) {
+    case "output": {
+      const output = toOutputModeOrUndefined(args.value);
+      if (!output) {
+        throw new CliUsageError({
+          message:
+            "Invalid config value for 'output': expected pretty, json, or jsonl.",
+          details: { key: args.key, value: args.value },
+        });
+      }
+      return output;
+    }
+    case "spinner": {
+      return requireBoolean(args.key, args.value);
+    }
+    case "hl":
+    case "baseUrl":
+    case "userAgent": {
+      return requireString(args.key, args.value);
+    }
+    case "tz":
+    case "timeoutMs":
+    case "maxRetries":
+    case "retryBaseDelayMs":
+    case "retryMaxDelayMs":
+    case "maxConcurrent":
+    case "minDelayMs": {
+      return requireNumber(args.key, args.value);
+    }
+    default: {
+      throw new CliUsageError({
+        message: `Unsupported config key '${args.key}'.`,
+        details: { key: args.key },
+      });
+    }
+  }
 };
 
 const readEnv = (

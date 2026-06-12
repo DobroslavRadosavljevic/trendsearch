@@ -99,10 +99,8 @@ CLI package). Maintainer expectations:
 
 - Keep command wrappers aligned with all SDK endpoints.
 - Keep experimental wrappers aligned with internal-route coverage:
-  - `experimental.topCharts`
   - `experimental.interestOverTimeMultirange`
   - `experimental.*Csv` variants
-  - `experimental.hotTrendsLegacy`
 - Keep JSON envelopes stable for automation users.
 - Keep exit-code mapping stable:
   - `2` usage
@@ -112,7 +110,7 @@ CLI package). Maintainer expectations:
   - `6` schema/response drift
   - `1` unknown fallback
 - Keep spinner/diagnostics on stderr and machine payloads on stdout.
-- Keep completion command working (`trendsearch completion bash|zsh|fish`).
+- Keep native Effect completion output working (`trendsearch --completions bash|zsh|fish|sh`).
 - Preserve rate-limit diagnostics (including `retryAfterMs` when available) for JSON automation consumers.
 
 For isolated automation and tests, set `TRENDSEARCH_CONFIG_DIR` to redirect

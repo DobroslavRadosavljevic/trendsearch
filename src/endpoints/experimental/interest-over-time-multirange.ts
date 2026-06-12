@@ -1,23 +1,25 @@
 import type { EndpointDebugOptions } from "../../client/public-types";
 
 import { validateSchema } from "../../core/http/validate-schema";
-import { selectWidget } from "../../parsers/select-widget";
 import {
   interestOverTimeMultirangeRequestSchema,
   interestOverTimeMultirangeResponseSchema,
   type InterestOverTimeMultirangePoint,
   type InterestOverTimeMultirangeResponse,
 } from "../../schemas";
-import { exploreEndpoint } from "../explore";
 import {
   type EndpointContext,
   type EndpointResultWithRaw,
   resolveCommon,
   withOptionalRaw,
 } from "../shared";
+import {
+  buildMultirangeExplorePayload,
+  fetchRawExploreWidget,
+} from "../widget";
 
 export interface InterestOverTimeMultirangeData {
-  timeline: InterestOverTimeMultirangePoint[];
+  timeline: readonly InterestOverTimeMultirangePoint[];
 }
 
 export type InterestOverTimeMultirangeResult = EndpointResultWithRaw<
@@ -37,11 +39,17 @@ export const interestOverTimeMultirangeEndpoint = async (
   });
 
   const common = resolveCommon(ctx, request);
-  const explore = await exploreEndpoint(ctx, request);
-  const widget = selectWidget({
-    endpoint: "experimental.interestOverTimeMultirange",
-    widgets: explore.data.widgets,
-    id: "TIMESERIES",
+  const widget = await fetchRawExploreWidget({
+    ctx,
+    endpoint: "experimental.interestOverTimeMultirange.explore",
+    responseEndpoint:
+      "experimental.interestOverTimeMultirange.explore.response",
+    request,
+    payload: buildMultirangeExplorePayload({
+      endpoint: "experimental.interestOverTimeMultirange.request",
+      request,
+    }),
+    widgetId: "TIMESERIES",
   });
 
   const responseJson = await ctx.requestJson({

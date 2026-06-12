@@ -1,28 +1,28 @@
-import { z } from "zod";
+import { Effect, Schema } from "effect";
 
 import { articleKeySchema } from "./experimental-trending-now";
 
-export const trendingArticlesRequestSchema = z.object({
-  articleKeys: z.array(articleKeySchema).min(1),
-  articleCount: z.number().int().positive().max(100).default(5),
+export const trendingArticlesRequestSchema = Schema.Struct({
+  articleKeys: Schema.NonEmptyArray(articleKeySchema),
+  articleCount: Schema.Int.check(
+    Schema.isGreaterThan(0),
+    Schema.isLessThanOrEqualTo(100)
+  ).pipe(Schema.optional, Schema.withDecodingDefault(Effect.succeed(5))),
 });
 
-export const trendingArticleItemSchema = z.object({
-  title: z.string(),
-  url: z.string(),
-  source: z.string(),
-  pressDate: z.array(z.number()).optional(),
-  image: z.string().optional(),
+export const trendingArticleItemSchema = Schema.Struct({
+  title: Schema.String,
+  url: Schema.String,
+  source: Schema.String,
+  pressDate: Schema.optional(Schema.Array(Schema.Number)),
+  image: Schema.optional(Schema.String),
 });
 
-export const trendingArticlesResponseSchema = z.array(
+export const trendingArticlesResponseSchema = Schema.Array(
   trendingArticleItemSchema
 );
 
-export type TrendingArticlesRequest = z.infer<
-  typeof trendingArticlesRequestSchema
->;
-export type TrendingArticleItem = z.infer<typeof trendingArticleItemSchema>;
-export type TrendingArticlesResponse = z.infer<
-  typeof trendingArticlesResponseSchema
->;
+export type TrendingArticlesRequest = typeof trendingArticlesRequestSchema.Type;
+export type TrendingArticleItem = typeof trendingArticleItemSchema.Type;
+export type TrendingArticlesResponse =
+  typeof trendingArticlesResponseSchema.Type;

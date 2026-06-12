@@ -10,13 +10,18 @@ bun install
 
 ## 2. Build and Test
 
-Deterministic suites (used in PR CI):
+Deterministic suites run on Vitest with `@effect/vitest` helpers and are used in PR CI:
 
 ```bash
 bun run test:unit
 bun run test:contracts
 bun run test:all
 ```
+
+Consumer smoke tests also verify both public import paths:
+
+- `trendsearch` for the Promise API
+- `trendsearch/effect` for the native Effect API
 
 Optional live suite (real Google endpoints):
 
@@ -27,8 +32,7 @@ TRENDSEARCH_LIVE=1 bun run test:live
 Live suite covers:
 
 - Stable: `autocomplete`, `explore`, `interestOverTime`, `interestByRegion`, `relatedQueries`, `relatedTopics`, `trendingNow`, `trendingArticles`
-- Experimental: `experimental.trendingNow`, `experimental.trendingArticles`, `experimental.geoPicker`, `experimental.categoryPicker`, `experimental.topCharts`, `experimental.interestOverTimeMultirange`, `experimental.interestOverTimeCsv`, `experimental.interestOverTimeMultirangeCsv`, `experimental.interestByRegionCsv`, `experimental.relatedQueriesCsv`, `experimental.relatedTopicsCsv`, `experimental.hotTrendsLegacy`
-- Legacy compatibility: `dailyTrends`, `realTimeTrends` (pass if data is returned, or if endpoint-unavailable/schema-drift behavior is observed)
+- Experimental: `experimental.trendingNow`, `experimental.trendingArticles`, `experimental.trendingRss`, `experimental.geoPicker`, `experimental.categoryPicker`, `experimental.interestOverTimeMultirange`, `experimental.interestOverTimeCsv`, `experimental.interestOverTimeMultirangeCsv`, `experimental.interestByRegionCsv`, `experimental.relatedQueriesCsv`, `experimental.relatedTopicsCsv`
 
 ## 3. Run the CLI Locally
 
@@ -41,7 +45,7 @@ CLI supports all endpoint wrappers plus:
 
 - `trendsearch config *`
 - `trendsearch wizard`
-- `trendsearch completion <bash|zsh|fish>`
+- `trendsearch --completions <bash|zsh|fish|sh>`
 
 ## 4. Run Full Quality Gate
 
@@ -80,11 +84,13 @@ bun run changeset
 
 ## 8. Live Endpoint Monitoring
 
-Nightly and manual live checks run via:
+Run live checks manually with:
 
-- `.github/workflows/live-endpoints.yml`
+```bash
+TRENDSEARCH_LIVE=1 bun run test:live
+```
 
-This catches upstream Google payload drift without making PR CI flaky.
+This catches upstream Google payload drift without making deterministic PR CI flaky.
 
 ## 9. Reliability Notes for Internal Google Endpoints
 

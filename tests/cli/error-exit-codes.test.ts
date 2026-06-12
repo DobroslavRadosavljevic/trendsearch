@@ -1,4 +1,4 @@
-import { describe, expect, it } from "bun:test";
+import { describe, expect, it } from "@effect/vitest";
 
 import { runCli } from "../../src/cli/main";
 import {
@@ -51,7 +51,7 @@ describe("cli exit codes", () => {
     const client = createMockClient({
       onCall: async () => {
         throw new EndpointUnavailableError({
-          endpoint: "dailyTrends",
+          endpoint: "autocomplete",
           status: 404,
           replacements: ["trendingNow"],
         });

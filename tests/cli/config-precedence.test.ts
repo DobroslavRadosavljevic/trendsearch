@@ -1,10 +1,16 @@
-import { describe, expect, it } from "bun:test";
+import { describe, expect, it } from "@effect/vitest";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 
 import {
+  createCliConfigStore,
+  normalizeStoredConfigValue,
   resolveGlobalOptions,
   toCreateClientConfig,
 } from "../../src/cli/config";
-import { createMemoryStore } from "./helpers";
+import { runCli } from "../../src/cli/main";
+import { createMemoryIo, createMemoryStore } from "./helpers";
 
 describe("cli config precedence", () => {
   it("applies precedence: flags > env > persisted > defaults", () => {
@@ -75,5 +81,80 @@ describe("cli config precedence", () => {
     expect(config.retries?.maxDelayMs).toBe(500);
     expect(config.rateLimit?.maxConcurrent).toBe(2);
     expect(config.rateLimit?.minDelayMs).toBe(250);
+  });
+
+  it("persists, deletes, and clears JSON config values on disk", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "trendsearch-config-"));
+
+    try {
+      const first = createCliConfigStore({ cwd: dir });
+      first.set("output", "json");
+      first.set("timeoutMs", 1000);
+
+      const second = createCliConfigStore({ cwd: dir });
+      expect(second.get("output")).toBe("json");
+      expect(second.get("timeoutMs")).toBe(1000);
+
+      second.delete("output");
+      const third = createCliConfigStore({ cwd: dir });
+      expect(third.get("output")).toBeUndefined();
+      expect(third.get("timeoutMs")).toBe(1000);
+
+      third.clear();
+      expect(createCliConfigStore({ cwd: dir }).all()).toEqual({});
+    } finally {
+      await rm(dir, { force: true, recursive: true });
+    }
+  });
+
+  it("normalizes persisted config values before storing", () => {
+    expect(
+      normalizeStoredConfigValue({ key: "timeoutMs", value: "1000" })
+    ).toBe(1000);
+    expect(normalizeStoredConfigValue({ key: "spinner", value: "false" })).toBe(
+      false
+    );
+    expect(normalizeStoredConfigValue({ key: "output", value: "jsonl" })).toBe(
+      "jsonl"
+    );
+  });
+
+  it("rejects invalid persisted config values", () => {
+    expect(() =>
+      normalizeStoredConfigValue({ key: "output", value: "bad" })
+    ).toThrow("Invalid config value");
+    expect(() =>
+      normalizeStoredConfigValue({ key: "unknown", value: "x" })
+    ).toThrow("Unsupported config key");
+  });
+
+  it("rejects invalid config set commands", async () => {
+    const { io, stdout } = createMemoryIo({ stdoutIsTTY: false });
+    const store = createMemoryStore();
+
+    const exitCode = await runCli({
+      argv: [
+        "node",
+        "trendsearch",
+        "config",
+        "set",
+        "output",
+        "bad",
+        "--output",
+        "json",
+      ],
+      io,
+      env: {},
+      configStore: store,
+    });
+
+    expect(exitCode).toBe(2);
+    expect(store.get("output")).toBeUndefined();
+    expect(JSON.parse(stdout.read())).toMatchObject({
+      ok: false,
+      error: {
+        code: "USAGE_ERROR",
+      },
+    });
   });
 });

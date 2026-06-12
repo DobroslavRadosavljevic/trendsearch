@@ -1,77 +1,120 @@
-import { describe, expect, it } from "bun:test";
+import { describe, expect, it } from "@effect/vitest";
+import { Effect } from "effect";
 
-import { runWithRetry } from "../../src/core/resilience/retry";
+import { runWithRetryEffect } from "../../src/core/resilience/retry";
+import { RateLimitError } from "../../src/errors";
 
 describe("runWithRetry", () => {
-  it("retries a retryable failure and eventually resolves", async () => {
-    let calls = 0;
-    const tasks: (() => string)[] = [
-      () => {
-        throw new Error("retry me");
-      },
-      () => "ok",
-    ];
-
-    const result = await runWithRetry({
-      task: async () => {
-        calls += 1;
-        const task = tasks[calls - 1] as () => string;
-        return task();
-      },
-      policy: {
-        maxRetries: 3,
-        baseDelayMs: 1,
-        maxDelayMs: 4,
-      },
-      shouldRetry: () => ({ retryable: true }),
-    });
-
-    expect(result).toBe("ok");
-    expect(calls).toBe(2);
-  });
-
-  it("does not retry non-retryable errors", async () => {
-    let calls = 0;
-
-    await expect(
-      runWithRetry({
-        task: async () => {
-          calls += 1;
-          throw new Error("stop");
-        },
+  it.live("retries a retryable failure and eventually resolves", () =>
+    Effect.gen(function* testEffect() {
+      let calls = 0;
+      const result = yield* runWithRetryEffect({
+        task: Effect.try({
+          try: () => {
+            calls += 1;
+            if (calls === 1) {
+              throw new Error("retry me");
+            }
+            return "ok";
+          },
+          catch: (error) => error,
+        }),
         policy: {
           maxRetries: 3,
           baseDelayMs: 1,
           maxDelayMs: 4,
         },
-        shouldRetry: () => ({ retryable: false }),
-      })
-    ).rejects.toThrow("stop");
+        shouldRetry: () => ({ retryable: true }),
+      });
 
-    expect(calls).toBe(1);
-  });
+      expect(result).toBe("ok");
+      expect(calls).toBe(2);
+    })
+  );
 
-  it("surfaces the original error when retries are exhausted", async () => {
-    const terminal = new Error("still failing");
-    let calls = 0;
+  it.live("does not retry non-retryable errors", () =>
+    Effect.gen(function* testEffect() {
+      let calls = 0;
+      const error = yield* Effect.flip(
+        runWithRetryEffect({
+          task: Effect.try({
+            try: () => {
+              calls += 1;
+              throw new Error("stop");
+            },
+            catch: (error) => error,
+          }),
+          policy: {
+            maxRetries: 3,
+            baseDelayMs: 1,
+            maxDelayMs: 4,
+          },
+          shouldRetry: () => ({ retryable: false }),
+        })
+      );
 
-    try {
-      await runWithRetry({
-        task: async () => {
-          calls += 1;
-          throw terminal;
-        },
+      expect(error).toBeInstanceOf(Error);
+      expect((error as Error).message).toBe("stop");
+      expect(calls).toBe(1);
+    })
+  );
+
+  it.live("surfaces the original error when retries are exhausted", () =>
+    Effect.gen(function* testEffect() {
+      const terminal = new Error("still failing");
+      let calls = 0;
+      const error = yield* Effect.flip(
+        runWithRetryEffect({
+          task: Effect.try({
+            try: () => {
+              calls += 1;
+              throw terminal;
+            },
+            catch: (error) => error,
+          }),
+          policy: {
+            maxRetries: 2,
+            baseDelayMs: 1,
+            maxDelayMs: 4,
+          },
+          shouldRetry: () => ({ retryable: true }),
+        })
+      );
+
+      expect(error).toBe(terminal);
+      expect(calls).toBe(3);
+    })
+  );
+
+  it.live("uses Retry-After when it is larger than exponential backoff", () =>
+    Effect.gen(function* testEffect() {
+      let calls = 0;
+      const result = yield* runWithRetryEffect({
+        task: Effect.try({
+          try: () => {
+            calls += 1;
+            if (calls === 1) {
+              throw new RateLimitError({
+                message: "slow down",
+                retryAfterMs: 5,
+                status: 429,
+                url: "https://example.com",
+              });
+            }
+            return "ok";
+          },
+          catch: (error) => error,
+        }),
         policy: {
-          maxRetries: 2,
+          maxRetries: 1,
           baseDelayMs: 1,
-          maxDelayMs: 4,
+          maxDelayMs: 1,
         },
         shouldRetry: () => ({ retryable: true }),
       });
-      throw new Error("Expected runWithRetry to throw.");
-    } catch (error) {
-      expect(error).toBe(terminal);
-      expect(calls).toBe(3);
-    }
-  });
+
+      expect(result).toBe("ok");
+      expect(calls).toBe(2);
+    })
+  );
 });

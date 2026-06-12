@@ -1,3 +1,4 @@
+/** Builds a Google Trends URL and omits nullish query values. */
 export const buildUrl = (args: {
   baseUrl: string;
   path: string;

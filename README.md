@@ -1,17 +1,17 @@
 # trendsearch 📈
 
-Modern Google Trends SDK for Node.js and Bun, built with native `fetch`, strict Zod validation, and a production-friendly client API.
+Modern Google Trends SDK for Node.js and Bun, built with native `fetch`, Effect Schema validation, and a production-friendly client API.
 
 ## ✨ Highlights
 
-- 🔒 Strict schema validation by default (Zod-backed)
+- 🔒 Strict schema validation by default (Effect Schema-backed)
 - 🧠 Full TypeScript-first API and exported inferred types
 - ⚡ Native `fetch` transport (Node 20+ and Bun)
 - 🧱 ESM-only package contract
-- 🛡️ Built-in retry/backoff + rate limiting (`p-retry` + `p-queue`)
+- 🛡️ Built-in Effect-powered retry/backoff + rate limiting
 - 🍪 Optional cookie persistence support
 - 🖥️ First-class `trendsearch` CLI for every endpoint
-- 🌐 Stable Google Trends API endpoints + experimental RPC/picker/CSV/top charts endpoints
+- 🌐 Stable Google Trends API endpoints + experimental RPC/picker/CSV/RSS endpoints
 - 🧪 Deterministic fixture contracts + optional live endpoint tests
 
 ## 📦 Install
@@ -57,6 +57,8 @@ Re-run your package manager's global install command with `@latest`.
 - 🟢 Bun `>=1.3.9`
 - 🟢 ESM-only package
 - 🔴 CommonJS `require("trendsearch")` is intentionally unsupported
+- 📦 Promise API: `trendsearch`
+- 🧬 Effect API: `trendsearch/effect`
 
 If you are in a CJS project, use dynamic import:
 
@@ -99,7 +101,42 @@ const result = await client.relatedQueries({
 console.log(result.data.top.length);
 ```
 
-### 3) Use exported schemas/types when you need stricter boundaries
+### 3) Use the native Effect API
+
+```ts
+import { Effect } from "effect";
+import { createClient } from "trendsearch/effect";
+
+const client = createClient({
+  hl: "en-US",
+  timeoutMs: 15_000,
+});
+
+const program = Effect.gen(function* () {
+  const result = yield* client.interestOverTime({
+    keywords: ["typescript"],
+    geo: "US",
+  });
+
+  return result.data.timeline.length;
+});
+
+console.log(await Effect.runPromise(program));
+```
+
+Effect applications can also provide the client as a service:
+
+```ts
+import { Effect } from "effect";
+import { TrendSearch } from "trendsearch/effect";
+
+const program = Effect.gen(function* () {
+  const client = yield* TrendSearch;
+  return yield* client.relatedQueries({ keywords: ["typescript"] });
+}).pipe(Effect.provide(TrendSearch.layer({ hl: "en-US" })));
+```
+
+### 4) Use exported schemas/types when you need stricter boundaries
 
 ```ts
 import { schemas, type ExploreRequest } from "trendsearch";
@@ -109,7 +146,9 @@ const request: ExploreRequest = {
   geo: "US",
 };
 
-const validated = schemas.exploreRequestSchema.parse(request);
+const validated = schemas.Schema.decodeUnknownSync(
+  schemas.exploreRequestSchema
+)(request);
 ```
 
 ## 🖥️ CLI Usage Guide
@@ -181,7 +220,7 @@ Error envelope (`json`/`jsonl`):
 }
 ```
 
-### 4) Persist defaults, use wizard, and generate completion
+### 4) Persist defaults, use wizard, and generate completions
 
 ```bash
 trendsearch config set output json
@@ -191,7 +230,7 @@ trendsearch config list
 trendsearch config unset hl
 trendsearch config reset
 trendsearch wizard
-trendsearch completion zsh
+trendsearch --completions zsh
 ```
 
 Config precedence:
@@ -226,27 +265,27 @@ Supported env vars include:
 - `relatedTopics`
 - `trendingNow`
 - `trendingArticles`
-- `dailyTrends` (legacy compatibility)
-- `realTimeTrends` (legacy compatibility)
 
 ### Experimental Endpoints
 
 - `experimental.trendingNow`
 - `experimental.trendingArticles`
+- `experimental.trendingRss`
 - `experimental.geoPicker`
 - `experimental.categoryPicker`
-- `experimental.topCharts`
 - `experimental.interestOverTimeMultirange`
 - `experimental.interestOverTimeCsv`
 - `experimental.interestOverTimeMultirangeCsv`
 - `experimental.interestByRegionCsv`
 - `experimental.relatedQueriesCsv`
 - `experimental.relatedTopicsCsv`
-- `experimental.hotTrendsLegacy`
 
 ⚠️ Experimental endpoints are semver-minor unstable because Google can change internal RPC payloads.
 
-ℹ️ `dailyTrends` and `realTimeTrends` are kept for compatibility and may throw `EndpointUnavailableError` if Google retires those legacy routes.
+The Promise API (`trendsearch`) and native Effect API (`trendsearch/effect`)
+expose the same endpoint names. The main path resolves `Promise` results; the
+Effect subpath returns lazy `Effect.Effect` values with the same output
+envelopes.
 
 ### Operational Caveats (Important)
 
@@ -332,6 +371,17 @@ All endpoint calls return:
   data: ..., // normalized typed payload
   raw?: ...  // included only when debugRawResponse=true
 }
+```
+
+The Effect subpath succeeds with the same envelope:
+
+```ts
+import { Effect } from "effect";
+import { interestOverTime } from "trendsearch/effect";
+
+const result = await Effect.runPromise(
+  interestOverTime({ keywords: ["typescript"] })
+);
 ```
 
 Enable raw payload diagnostics per request:
@@ -446,7 +496,7 @@ Output:
 
 - `data.top`
 - `data.rising`
-- `value` can be `number | string` (`"Breakout"`-style upstream values are preserved)
+- `value` is normalized as a number
 - `data.top` and `data.rising` may be empty arrays for some requests
 
 ### `relatedTopics`
@@ -468,52 +518,6 @@ Output:
 - `data.top`
 - `data.rising`
 - `data.top` and `data.rising` may be empty arrays for some requests
-
-### `dailyTrends`
-
-```ts
-import { dailyTrends } from "trendsearch";
-
-const result = await dailyTrends({
-  geo: "US",
-  category: "all",
-});
-
-console.log(result.data.days);
-console.log(result.data.trends);
-```
-
-Input:
-
-- `geo` (required)
-- `category`, `date`, `ns`, `hl`, `tz`
-
-Output:
-
-- `data.days`: day-grouped payload
-- `data.trends`: flattened trend list
-
-### `realTimeTrends`
-
-```ts
-import { realTimeTrends } from "trendsearch";
-
-const result = await realTimeTrends({
-  geo: "US",
-  category: "all",
-});
-
-console.log(result.data.stories);
-```
-
-Input:
-
-- `geo` (required)
-- `category`, `fi`, `fs`, `ri`, `rs`, `sort`, `hl`, `tz`
-
-Output:
-
-- `data.stories`: story summaries
 
 ### `trendingNow`
 
@@ -544,7 +548,16 @@ console.log(result.data.articles);
 
 ## 🧪 Experimental Endpoint Usage
 
-`experimental.trendingNow` and `experimental.trendingArticles` are aliases of the stable root methods and remain available for backward compatibility.
+`experimental.trendingNow` and `experimental.trendingArticles` are compatibility wrappers with the same request and response shapes as the stable root methods.
+
+### `experimental.trendingRss`
+
+```ts
+import { experimental } from "trendsearch";
+
+const result = await experimental.trendingRss({ geo: "US" });
+console.log(result.data.items[0]?.news);
+```
 
 ### `experimental.geoPicker`
 
@@ -564,29 +577,17 @@ const result = await experimental.categoryPicker({ hl: "en-US" });
 console.log(result.data.items);
 ```
 
-### `experimental.topCharts`
-
-```ts
-import { experimental } from "trendsearch";
-
-const result = await experimental.topCharts({
-  date: 2024,
-  geo: "GLOBAL",
-});
-
-console.log(result.data.charts);
-console.log(result.data.items);
-```
-
 ### `experimental.interestOverTimeMultirange`
 
 ```ts
 import { experimental } from "trendsearch";
 
 const result = await experimental.interestOverTimeMultirange({
-  keywords: ["typescript"],
-  geo: "US",
-  time: "today 3-m",
+  keyword: "typescript",
+  ranges: [
+    { time: "2024-01-01 2024-02-01", geo: "US" },
+    { time: "2024-03-01 2024-04-01", geo: "US" },
+  ],
 });
 
 console.log(result.data.timeline);
@@ -609,15 +610,6 @@ console.log(result.data.csv);
 `experimental.interestByRegionCsv`, `experimental.relatedQueriesCsv`, and
 `experimental.relatedTopicsCsv` currently return raw CSV text (`data.csv`) in v1.
 
-### `experimental.hotTrendsLegacy`
-
-```ts
-import { experimental } from "trendsearch";
-
-const result = await experimental.hotTrendsLegacy();
-console.log(result.data.payload);
-```
-
 ## 🧾 Schemas and Types
 
 All request/response schemas and inferred types are exported:
@@ -633,10 +625,12 @@ const req: InterestOverTimeRequest = {
   keywords: ["typescript"],
 };
 
-const parsed = schemas.interestOverTimeResponseSchema.parse(rawPayload);
+const parsed = schemas.Schema.decodeUnknownSync(
+  schemas.interestOverTimeResponseSchema
+)(rawPayload);
 ```
 
-`schemas` includes stable + experimental schema exports, plus `z`.
+`schemas` includes stable + experimental schema exports, plus the Effect `Schema` module.
 
 ## 🚨 Errors
 
@@ -646,16 +640,16 @@ Typed errors:
 - `TransportError`
 - `RateLimitError`
 - `SchemaValidationError`
-- `EndpointUnavailableError`
+- `EndpointUnavailableError` (reserved for endpoint shutdown/deprecation reporting)
 - `UnexpectedResponseError`
 
 Example:
 
 ```ts
 import {
-  EndpointUnavailableError,
   RateLimitError,
   SchemaValidationError,
+  UnexpectedResponseError,
 } from "trendsearch";
 
 try {
@@ -670,13 +664,31 @@ try {
     console.error("Schema drift:", error.issues);
   }
 
-  if (error instanceof EndpointUnavailableError) {
-    console.error("Legacy endpoint unavailable:", error.replacements);
+  if (error instanceof UnexpectedResponseError) {
+    console.error("Unexpected upstream response:", error.message);
   }
 }
 ```
 
+Effect-native error handling:
+
+```ts
+import { Effect } from "effect";
+import { interestOverTime } from "trendsearch/effect";
+
+const program = interestOverTime({ keywords: ["typescript"] }).pipe(
+  Effect.catchTag("RateLimitError", (error) =>
+    Effect.succeed({
+      data: { timeline: [] },
+      raw: error,
+    })
+  )
+);
+```
+
 ## 🧪 Testing and Quality Gates
+
+Tests run on Vitest with `@effect/vitest` helpers for Effect-powered code.
 
 Run tests:
 
@@ -724,7 +736,7 @@ Contract tests use those fixtures for deterministic CI.
 ## 🤖 CI Notes
 
 - `CI` workflow runs deterministic tests and package quality checks.
-- `Live Endpoints` workflow (`.github/workflows/live-endpoints.yml`) runs nightly + manual and executes `test:live`.
+- Live endpoint checks are manual/local via `TRENDSEARCH_LIVE=1 bun run test:live`; they are intentionally excluded from deterministic PR CI.
 
 ## 🔁 Migration
 

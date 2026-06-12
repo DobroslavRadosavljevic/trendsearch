@@ -1,15 +1,13 @@
-import { describe, expect, it } from "bun:test";
+import { describe, expect, it } from "@effect/vitest";
 
 import { autocompleteEndpoint } from "../../src/endpoints/autocomplete";
-import { dailyTrendsEndpoint } from "../../src/endpoints/daily-trends";
-import { trendingArticlesEndpoint } from "../../src/endpoints/experimental/trending-articles";
-import { trendingNowEndpoint } from "../../src/endpoints/experimental/trending-now";
 import { exploreEndpoint } from "../../src/endpoints/explore";
 import { interestByRegionEndpoint } from "../../src/endpoints/interest-by-region";
 import { interestOverTimeEndpoint } from "../../src/endpoints/interest-over-time";
-import { realTimeTrendsEndpoint } from "../../src/endpoints/real-time-trends";
 import { relatedQueriesEndpoint } from "../../src/endpoints/related-queries";
 import { relatedTopicsEndpoint } from "../../src/endpoints/related-topics";
+import { trendingArticlesEndpoint } from "../../src/endpoints/trending-articles";
+import { trendingNowEndpoint } from "../../src/endpoints/trending-now";
 import {
   SchemaValidationError,
   UnexpectedResponseError,
@@ -169,35 +167,6 @@ describe("stable endpoint contracts", () => {
     expect(result.data.rising).toEqual([]);
   });
 
-  it("parses daily trends", async () => {
-    const ctx = createMockContext({
-      jsonByEndpoint: {
-        dailyTrends: await fixtureJson("daily-trends", "ok.json"),
-      },
-    });
-
-    const result = await dailyTrendsEndpoint(ctx, {
-      geo: "US",
-    });
-
-    expect(result.data.days.length).toBe(1);
-    expect(result.data.trends.length).toBe(1);
-  });
-
-  it("parses real time trends", async () => {
-    const ctx = createMockContext({
-      jsonByEndpoint: {
-        realTimeTrends: await fixtureJson("real-time-trends", "ok.json"),
-      },
-    });
-
-    const result = await realTimeTrendsEndpoint(ctx, {
-      geo: "US",
-    });
-
-    expect(result.data.stories.length).toBe(1);
-  });
-
   it("parses stable trendingNow rpc payload", async () => {
     const ctx = createMockContext({
       textByEndpoint: {
@@ -236,7 +205,7 @@ describe("stable endpoint contracts", () => {
       },
     });
 
-    expect(
+    await expect(
       interestOverTimeEndpoint(ctx, {
         keywords: ["typescript"],
       })
@@ -250,7 +219,7 @@ describe("stable endpoint contracts", () => {
       },
     });
 
-    expect(
+    await expect(
       autocompleteEndpoint(ctx, { keyword: "typescript" })
     ).rejects.toBeInstanceOf(SchemaValidationError);
   });

@@ -5,6 +5,7 @@ export default defineConfig({
   exports: false,
   entry: {
     index: "src/index.ts",
+    effect: "src/effect.ts",
     cli: "src/cli/main.ts",
   },
 });

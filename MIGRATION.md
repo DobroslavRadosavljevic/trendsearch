@@ -1,27 +1,37 @@
 # Migration Guide: `google-trends-api` -> `trendsearch`
 
-`trendsearch` is a modern, ESM-only, strict-typed SDK with native `fetch` + Zod.
+`trendsearch` is a modern, ESM-only, strict-typed SDK with native `fetch` + Effect Schema.
 
 ## Key Differences
 
-- No callback API. Promise-only.
+- No callback API. The main `trendsearch` import is Promise-based; native Effect users can import from `trendsearch/effect`.
 - No JSON-string return values. Methods return typed objects.
 - Strict schema validation by default.
 - Experimental RPC endpoints are namespaced under `experimental`.
 - `trendingNow` and `trendingArticles` are stable root methods.
-- `dailyTrends` and `realTimeTrends` are legacy compatibility methods and may raise `EndpointUnavailableError` when Google retires legacy routes.
 
 ## Method Mapping
 
-| `google-trends-api`                  | `trendsearch`                                                     |
-| ------------------------------------ | ----------------------------------------------------------------- |
-| `autoComplete({ keyword })`          | `autocomplete({ keyword })`                                       |
-| `interestOverTime({ keyword, ... })` | `interestOverTime({ keywords: [keyword], ... })`                  |
-| `interestByRegion({ keyword, ... })` | `interestByRegion({ keywords: [keyword], ... })`                  |
-| `relatedQueries({ keyword, ... })`   | `relatedQueries({ keywords: [keyword], ... })`                    |
-| `relatedTopics({ keyword, ... })`    | `relatedTopics({ keywords: [keyword], ... })`                     |
-| `dailyTrends({ geo, ... })`          | `trendingNow({ geo, ... })`                                       |
-| `realTimeTrends({ geo, ... })`       | `trendingNow({ geo, ... })` + `trendingArticles({ articleKeys })` |
+| `google-trends-api`                  | `trendsearch`                                    |
+| ------------------------------------ | ------------------------------------------------ |
+| `autoComplete({ keyword })`          | `autocomplete({ keyword })`                      |
+| `interestOverTime({ keyword, ... })` | `interestOverTime({ keywords: [keyword], ... })` |
+| `interestByRegion({ keyword, ... })` | `interestByRegion({ keywords: [keyword], ... })` |
+| `relatedQueries({ keyword, ... })`   | `relatedQueries({ keywords: [keyword], ... })`   |
+| `relatedTopics({ keyword, ... })`    | `relatedTopics({ keywords: [keyword], ... })`    |
+
+## Unsupported Legacy Endpoints
+
+The old `google-trends-api` daily/realtime/top-charts surfaces are not carried
+forward because the unauthenticated Google routes now return `404` in live
+checks.
+
+| Legacy method / route     | Migration path                                     |
+| ------------------------- | -------------------------------------------------- |
+| `dailyTrends`             | Use `trendingNow` or `experimental.trendingRss`.   |
+| `realTimeTrends`          | Use `trendingNow` and `trendingArticles`.          |
+| `topCharts`               | No supported replacement in the current API.       |
+| `hotTrends` legacy routes | No supported replacement; routes are removed/dead. |
 
 ## Before / After
 
@@ -55,21 +65,6 @@ const result = await interestOverTime({
 console.log(result.data.timeline);
 ```
 
-### Daily/Realtime Migration
-
-```ts
-// before
-const raw = await googleTrends.realTimeTrends({ geo: "US" });
-
-// after
-const now = await trendingNow({ geo: "US", language: "en", hours: 24 });
-const articleKeys = now.data.items[0]?.articleKeys ?? [];
-const articles = await trendingArticles({
-  articleKeys: articleKeys.slice(0, 1),
-  articleCount: 5,
-});
-```
-
 ## Client Configuration Migration
 
 `agent`/proxy/cookie usage migrates to `createClient` options:
@@ -99,9 +94,9 @@ console.log(result.raw);
 
 ```ts
 import {
-  EndpointUnavailableError,
   RateLimitError,
   SchemaValidationError,
+  UnexpectedResponseError,
 } from "trendsearch";
 
 try {
@@ -113,8 +108,8 @@ try {
   if (error instanceof SchemaValidationError) {
     // handle upstream payload drift
   }
-  if (error instanceof EndpointUnavailableError) {
-    // migrate from legacy dailyTrends/realTimeTrends to trendingNow/trendingArticles
+  if (error instanceof UnexpectedResponseError) {
+    // handle syntactically valid upstream data with missing expected fields
   }
 }
 ```

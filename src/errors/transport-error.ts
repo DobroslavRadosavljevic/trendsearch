@@ -1,19 +1,25 @@
-import { TrendSearchError } from "./trendsearch-error";
+import { Data, Predicate } from "effect";
 
-export class TransportError extends TrendSearchError {
-  public readonly status?: number;
-  public readonly url: string;
-  public readonly responseBody?: string;
-
-  constructor(args: {
-    message: string;
-    url: string;
-    status?: number;
-    responseBody?: string;
-  }) {
-    super(args.message, "TRANSPORT_ERROR");
-    this.status = args.status;
-    this.url = args.url;
-    this.responseBody = args.responseBody;
-  }
+/**
+ * Error emitted for network failures, non-retryable HTTP failures, timeouts, and
+ * invalid JSON responses.
+ */
+export class TransportError extends Data.TaggedError("TransportError")<{
+  /** Human-readable diagnostic message. */
+  readonly message: string;
+  /** Request URL associated with the failure. */
+  readonly url: string;
+  /** HTTP status when a response was received. */
+  readonly status?: number;
+  /** Truncated response body captured for diagnostics, when available. */
+  readonly responseBody?: string;
+  /** Original lower-level failure when this error wraps one. */
+  readonly cause?: unknown;
+}> {
+  /** Stable machine-readable error code. */
+  readonly code = "TRANSPORT_ERROR" as const;
 }
+
+/** Returns true when a value is a tagged transport error. */
+export const isTransportError = (error: unknown): error is TransportError =>
+  Predicate.isTagged(error, "TransportError");

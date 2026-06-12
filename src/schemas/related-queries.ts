@@ -1,35 +1,36 @@
-import { z } from "zod";
+import { Schema } from "effect";
 
 import { exploreRequestSchema } from "./explore";
 
 export const relatedQueriesRequestSchema = exploreRequestSchema;
 
-export const relatedQueryItemSchema = z
-  .object({
-    query: z.string(),
-    value: z.number(),
-    formattedValue: z.string().optional(),
-    hasData: z.boolean().optional(),
-    link: z.string().optional(),
-  })
-  .passthrough();
+export const relatedQueryItemSchema = Schema.StructWithRest(
+  Schema.Struct({
+    query: Schema.String,
+    value: Schema.Number,
+    formattedValue: Schema.optional(Schema.String),
+    hasData: Schema.optional(Schema.Boolean),
+    link: Schema.optional(Schema.String),
+  }),
+  [Schema.Record(Schema.String, Schema.Unknown)]
+);
 
-export const relatedQueriesResponseSchema = z
-  .object({
-    default: z.object({
-      rankedList: z.array(
-        z
-          .object({
-            rankedKeyword: z.array(relatedQueryItemSchema),
-          })
-          .passthrough()
-      ),
+const rankedQueryListSchema = Schema.StructWithRest(
+  Schema.Struct({
+    rankedKeyword: Schema.Array(relatedQueryItemSchema),
+  }),
+  [Schema.Record(Schema.String, Schema.Unknown)]
+);
+
+export const relatedQueriesResponseSchema = Schema.StructWithRest(
+  Schema.Struct({
+    default: Schema.Struct({
+      rankedList: Schema.Array(rankedQueryListSchema),
     }),
-  })
-  .passthrough();
+  }),
+  [Schema.Record(Schema.String, Schema.Unknown)]
+);
 
-export type RelatedQueriesRequest = z.infer<typeof relatedQueriesRequestSchema>;
-export type RelatedQueryItem = z.infer<typeof relatedQueryItemSchema>;
-export type RelatedQueriesResponse = z.infer<
-  typeof relatedQueriesResponseSchema
->;
+export type RelatedQueriesRequest = typeof relatedQueriesRequestSchema.Type;
+export type RelatedQueryItem = typeof relatedQueryItemSchema.Type;
+export type RelatedQueriesResponse = typeof relatedQueriesResponseSchema.Type;

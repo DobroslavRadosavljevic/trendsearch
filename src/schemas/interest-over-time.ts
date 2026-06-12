@@ -1,33 +1,34 @@
-import { z } from "zod";
+import { Schema } from "effect";
 
 import { exploreRequestSchema } from "./explore";
 
 export const interestOverTimeRequestSchema = exploreRequestSchema;
 
-export const interestOverTimePointSchema = z
-  .object({
-    time: z.string(),
-    formattedTime: z.string().optional(),
-    formattedAxisTime: z.string().optional(),
-    value: z.array(z.number()),
-    formattedValue: z.array(z.union([z.string(), z.number()])).optional(),
-    hasData: z.array(z.boolean()).optional(),
-    isPartial: z.union([z.boolean(), z.string()]).optional(),
-  })
-  .passthrough();
+export const interestOverTimePointSchema = Schema.StructWithRest(
+  Schema.Struct({
+    time: Schema.String,
+    formattedTime: Schema.optional(Schema.String),
+    formattedAxisTime: Schema.optional(Schema.String),
+    value: Schema.Array(Schema.Number),
+    formattedValue: Schema.optional(
+      Schema.Array(Schema.Union([Schema.String, Schema.Number]))
+    ),
+    hasData: Schema.optional(Schema.Array(Schema.Boolean)),
+    isPartial: Schema.optional(Schema.Union([Schema.Boolean, Schema.String])),
+  }),
+  [Schema.Record(Schema.String, Schema.Unknown)]
+);
 
-export const interestOverTimeResponseSchema = z
-  .object({
-    default: z.object({
-      timelineData: z.array(interestOverTimePointSchema),
+export const interestOverTimeResponseSchema = Schema.StructWithRest(
+  Schema.Struct({
+    default: Schema.Struct({
+      timelineData: Schema.Array(interestOverTimePointSchema),
     }),
-  })
-  .passthrough();
+  }),
+  [Schema.Record(Schema.String, Schema.Unknown)]
+);
 
-export type InterestOverTimeRequest = z.infer<
-  typeof interestOverTimeRequestSchema
->;
-export type InterestOverTimePoint = z.infer<typeof interestOverTimePointSchema>;
-export type InterestOverTimeResponse = z.infer<
-  typeof interestOverTimeResponseSchema
->;
+export type InterestOverTimeRequest = typeof interestOverTimeRequestSchema.Type;
+export type InterestOverTimePoint = typeof interestOverTimePointSchema.Type;
+export type InterestOverTimeResponse =
+  typeof interestOverTimeResponseSchema.Type;

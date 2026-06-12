@@ -1,16 +1,46 @@
-import { describe, expect, it } from "bun:test";
+import { describe, expect, it } from "@effect/vitest";
+import { Effect } from "effect";
 
 import {
-  EndpointUnavailableError,
   MemoryCookieStore,
-  RateLimitError,
-  SchemaValidationError,
-  TransportError,
   createClient,
+  isEndpointUnavailableError,
+  isRateLimitError,
+  isTransportError,
 } from "../../src";
 
 const runLive = process.env.TRENDSEARCH_LIVE === "1";
 const describeLive = runLive ? describe : describe.skip;
+
+const logLive = (message: string): void => {
+  process.stderr.write(`[live] ${message}\n`);
+};
+
+const describeError = (error: unknown): string => {
+  if (error instanceof Error) {
+    const tag = "_tag" in error ? ` ${(error as { _tag: string })._tag}` : "";
+    return `${error.name}${tag}: ${error.message}`;
+  }
+
+  return String(error);
+};
+
+const liveStep = async <T>(
+  name: string,
+  task: () => Promise<T>
+): Promise<T> => {
+  const startedAt = Date.now();
+  logLive(`start ${name}`);
+
+  try {
+    const result = await task();
+    logLive(`ok ${name} ${Date.now() - startedAt}ms`);
+    return result;
+  } catch (error) {
+    logLive(`fail ${name} ${Date.now() - startedAt}ms ${describeError(error)}`);
+    throw error;
+  }
+};
 
 const expectDefined = <T>(value: T | undefined, message: string): T => {
   if (value === undefined) {
@@ -29,7 +59,7 @@ const withRateLimitRetry = async <T>(
       return await task();
     } catch (error) {
       lastError = error;
-      if (!(error instanceof RateLimitError) || attempt === attempts - 1) {
+      if (!isRateLimitError(error) || attempt === attempts - 1) {
         throw error;
       }
 
@@ -43,7 +73,10 @@ const withRateLimitRetry = async <T>(
         ? Math.max(backoffWait, retryAfterWait)
         : backoffWait;
 
-      await Bun.sleep(waitMs);
+      logLive(
+        `rate-limited; retrying attempt ${attempt + 2}/${attempts} after ${waitMs}ms`
+      );
+      await Effect.runPromise(Effect.sleep(waitMs));
     }
   }
 
@@ -55,7 +88,7 @@ const ignoreKnownExperimentalInstability = (
   allowedStatuses: number[]
 ): void => {
   if (
-    error instanceof EndpointUnavailableError &&
+    isEndpointUnavailableError(error) &&
     typeof error.status === "number" &&
     allowedStatuses.includes(error.status)
   ) {
@@ -63,14 +96,15 @@ const ignoreKnownExperimentalInstability = (
   }
 
   if (
-    error instanceof RateLimitError &&
+    isRateLimitError(error) &&
+    typeof error.status === "number" &&
     allowedStatuses.includes(error.status)
   ) {
     return;
   }
 
   if (
-    error instanceof TransportError &&
+    isTransportError(error) &&
     typeof error.status === "number" &&
     allowedStatuses.includes(error.status)
   ) {
@@ -79,10 +113,6 @@ const ignoreKnownExperimentalInstability = (
 
   throw error;
 };
-
-const isKnownLegacyDailyError = (error: unknown): boolean =>
-  error instanceof EndpointUnavailableError ||
-  error instanceof SchemaValidationError;
 
 describeLive("live endpoints", () => {
   const client = createClient({
@@ -102,64 +132,76 @@ describeLive("live endpoints", () => {
   });
 
   it("covers stable + experimental endpoint matrix", async () => {
-    const autocomplete = await withRateLimitRetry(() =>
-      client.autocomplete({ keyword: "typescript" })
+    const autocomplete = await liveStep("autocomplete", () =>
+      withRateLimitRetry(() => client.autocomplete({ keyword: "typescript" }))
     );
     expect(autocomplete.data.topics.length).toBeGreaterThan(0);
 
-    const explore = await withRateLimitRetry(() =>
-      client.explore({
-        keywords: ["typescript"],
-        geo: "US",
-        time: "today 3-m",
-      })
+    const explore = await liveStep("explore", () =>
+      withRateLimitRetry(() =>
+        client.explore({
+          keywords: ["typescript"],
+          geo: "US",
+          time: "today 3-m",
+        })
+      )
     );
     expect(explore.data.widgets.length).toBeGreaterThan(0);
 
-    const interestOverTime = await withRateLimitRetry(() =>
-      client.interestOverTime({
-        keywords: ["typescript"],
-        geo: "US",
-        time: "today 3-m",
-      })
+    const interestOverTime = await liveStep("interestOverTime", () =>
+      withRateLimitRetry(() =>
+        client.interestOverTime({
+          keywords: ["typescript"],
+          geo: "US",
+          time: "today 3-m",
+        })
+      )
     );
     expect(interestOverTime.data.timeline.length).toBeGreaterThan(0);
 
-    const byRegion = await withRateLimitRetry(() =>
-      client.interestByRegion({
-        keywords: ["typescript"],
-        geo: "US",
-        resolution: "REGION",
-      })
+    const byRegion = await liveStep("interestByRegion", () =>
+      withRateLimitRetry(() =>
+        client.interestByRegion({
+          keywords: ["typescript"],
+          geo: "US",
+          resolution: "REGION",
+        })
+      )
     );
     expect(byRegion.data.regions.length).toBeGreaterThan(0);
 
-    const relatedQueries = await withRateLimitRetry(() =>
-      client.relatedQueries({
-        keywords: ["typescript"],
-        geo: "US",
-        time: "today 3-m",
-      })
+    const relatedQueries = await liveStep("relatedQueries", () =>
+      withRateLimitRetry(() =>
+        client.relatedQueries({
+          keywords: ["typescript"],
+          geo: "US",
+          time: "today 3-m",
+        })
+      )
     );
     expect(Array.isArray(relatedQueries.data.top)).toBe(true);
     expect(Array.isArray(relatedQueries.data.rising)).toBe(true);
 
-    const relatedTopics = await withRateLimitRetry(() =>
-      client.relatedTopics({
-        keywords: ["typescript"],
-        geo: "US",
-        time: "today 3-m",
-      })
+    const relatedTopics = await liveStep("relatedTopics", () =>
+      withRateLimitRetry(() =>
+        client.relatedTopics({
+          keywords: ["typescript"],
+          geo: "US",
+          time: "today 3-m",
+        })
+      )
     );
     expect(Array.isArray(relatedTopics.data.top)).toBe(true);
     expect(Array.isArray(relatedTopics.data.rising)).toBe(true);
 
-    const trendingNow = await withRateLimitRetry(() =>
-      client.trendingNow({
-        geo: "US",
-        language: "en",
-        hours: 24,
-      })
+    const trendingNow = await liveStep("trendingNow", () =>
+      withRateLimitRetry(() =>
+        client.trendingNow({
+          geo: "US",
+          language: "en",
+          hours: 24,
+        })
+      )
     );
     expect(trendingNow.data.items.length).toBeGreaterThan(0);
 
@@ -170,20 +212,24 @@ describeLive("live endpoints", () => {
     );
     expect(stableItem.articleKeys.length).toBeGreaterThan(0);
 
-    const trendingArticles = await withRateLimitRetry(() =>
-      client.trendingArticles({
-        articleKeys: stableItem.articleKeys.slice(0, 1),
-        articleCount: 2,
-      })
+    const trendingArticles = await liveStep("trendingArticles", () =>
+      withRateLimitRetry(() =>
+        client.trendingArticles({
+          articleKeys: stableItem.articleKeys.slice(0, 1),
+          articleCount: 2,
+        })
+      )
     );
     expect(trendingArticles.data.articles.length).toBeGreaterThan(0);
 
-    const aliasNow = await withRateLimitRetry(() =>
-      client.experimental.trendingNow({
-        geo: "US",
-        language: "en",
-        hours: 24,
-      })
+    const aliasNow = await liveStep("experimental.trendingNow", () =>
+      withRateLimitRetry(() =>
+        client.experimental.trendingNow({
+          geo: "US",
+          language: "en",
+          hours: 24,
+        })
+      )
     );
     expect(aliasNow.data.items.length).toBeGreaterThan(0);
 
@@ -194,16 +240,35 @@ describeLive("live endpoints", () => {
     );
     expect(experimentalItem.articleKeys.length).toBeGreaterThan(0);
 
-    const aliasArticles = await withRateLimitRetry(() =>
-      client.experimental.trendingArticles({
-        articleKeys: experimentalItem.articleKeys.slice(0, 1),
-        articleCount: 2,
-      })
+    const aliasArticles = await liveStep("experimental.trendingArticles", () =>
+      withRateLimitRetry(() =>
+        client.experimental.trendingArticles({
+          articleKeys: experimentalItem.articleKeys.slice(0, 1),
+          articleCount: 2,
+        })
+      )
     );
     expect(aliasArticles.data.articles.length).toBeGreaterThan(0);
 
-    const geoPicker = await withRateLimitRetry(() =>
-      client.experimental.geoPicker({ hl: "en-US" })
+    const trendingRss = await liveStep("experimental.trendingRss", () =>
+      withRateLimitRetry(() => client.experimental.trendingRss({ geo: "US" }))
+    );
+    expect(trendingRss.data.items.length).toBeGreaterThan(0);
+    const rssItem = expectDefined(
+      trendingRss.data.items[0],
+      "Expected trending RSS to return at least one item."
+    );
+    expect(rssItem.title.length).toBeGreaterThan(0);
+    expect(
+      [rssItem.pubDate, rssItem.approxTraffic].filter(Boolean).length
+    ).toBeGreaterThan(0);
+    for (const news of rssItem.news) {
+      expect(news.title.length).toBeGreaterThan(0);
+      expect(news.url.length).toBeGreaterThan(0);
+    }
+
+    const geoPicker = await liveStep("experimental.geoPicker", () =>
+      withRateLimitRetry(() => client.experimental.geoPicker({ hl: "en-US" }))
     );
     const geoChildren = expectDefined(
       geoPicker.data.items.children,
@@ -211,10 +276,12 @@ describeLive("live endpoints", () => {
     );
     expect(geoChildren.length).toBeGreaterThan(0);
 
-    const categoryPicker = await withRateLimitRetry(() =>
-      client.experimental.categoryPicker({
-        hl: "en-US",
-      })
+    const categoryPicker = await liveStep("experimental.categoryPicker", () =>
+      withRateLimitRetry(() =>
+        client.experimental.categoryPicker({
+          hl: "en-US",
+        })
+      )
     );
     const categoryChildren = expectDefined(
       categoryPicker.data.items.children,
@@ -222,124 +289,129 @@ describeLive("live endpoints", () => {
     );
     expect(categoryChildren.length).toBeGreaterThan(0);
 
-    const topChartsCount = await withRateLimitRetry(() =>
-      client.experimental.topCharts({
-        date: new Date().getUTCFullYear(),
-        geo: "GLOBAL",
-      })
-    )
-      .then((result) => result.data.charts.length)
-      .catch((error) => {
-        ignoreKnownExperimentalInstability(error, [400, 401, 404, 410, 429]);
-        return -1;
-      });
-    expect(topChartsCount).not.toBe(0);
-
-    const multirangeCount = await withRateLimitRetry(() =>
-      client.experimental.interestOverTimeMultirange({
-        keywords: ["typescript"],
-        geo: "US",
-        time: "today 3-m",
-      })
+    const multirangeCount = await liveStep(
+      "experimental.interestOverTimeMultirange",
+      () =>
+        withRateLimitRetry(() =>
+          client.experimental.interestOverTimeMultirange({
+            keyword: "typescript",
+            ranges: [
+              { time: "2024-01-01 2024-02-01", geo: "US" },
+              { time: "2024-03-01 2024-04-01", geo: "US" },
+            ],
+          })
+        )
     )
       .then((result) => result.data.timeline.length)
       .catch((error) => {
         ignoreKnownExperimentalInstability(error, [400, 401, 404, 410, 429]);
+        logLive(
+          `skip experimental.interestOverTimeMultirange known instability ${describeError(error)}`
+        );
         return -1;
       });
     expect(multirangeCount).not.toBe(0);
 
     try {
-      const interestCsv = await withRateLimitRetry(() =>
-        client.experimental.interestOverTimeCsv({
-          keywords: ["typescript"],
-          geo: "US",
-          time: "today 3-m",
-        })
+      const interestCsv = await liveStep(
+        "experimental.interestOverTimeCsv",
+        () =>
+          withRateLimitRetry(() =>
+            client.experimental.interestOverTimeCsv({
+              keywords: ["typescript"],
+              geo: "US",
+              time: "today 3-m",
+            })
+          )
       );
       expect(interestCsv.data.csv.length).toBeGreaterThan(0);
     } catch (error) {
       ignoreKnownExperimentalInstability(error, [400, 401, 404, 410, 429]);
+      logLive(
+        `skip experimental.interestOverTimeCsv known instability ${describeError(error)}`
+      );
     }
 
     try {
-      const multirangeCsv = await withRateLimitRetry(() =>
-        client.experimental.interestOverTimeMultirangeCsv({
-          keywords: ["typescript"],
-          geo: "US",
-          time: "today 3-m",
-        })
+      const multirangeCsv = await liveStep(
+        "experimental.interestOverTimeMultirangeCsv",
+        () =>
+          withRateLimitRetry(() =>
+            client.experimental.interestOverTimeMultirangeCsv({
+              keyword: "typescript",
+              ranges: [
+                { time: "2024-01-01 2024-02-01", geo: "US" },
+                { time: "2024-03-01 2024-04-01", geo: "US" },
+              ],
+            })
+          )
       );
       expect(multirangeCsv.data.csv.length).toBeGreaterThan(0);
     } catch (error) {
       ignoreKnownExperimentalInstability(error, [400, 401, 404, 410, 429]);
+      logLive(
+        `skip experimental.interestOverTimeMultirangeCsv known instability ${describeError(error)}`
+      );
     }
 
     try {
-      const byRegionCsv = await withRateLimitRetry(() =>
-        client.experimental.interestByRegionCsv({
-          keywords: ["typescript"],
-          geo: "US",
-          resolution: "REGION",
-        })
+      const byRegionCsv = await liveStep(
+        "experimental.interestByRegionCsv",
+        () =>
+          withRateLimitRetry(() =>
+            client.experimental.interestByRegionCsv({
+              keywords: ["typescript"],
+              geo: "US",
+              resolution: "REGION",
+            })
+          )
       );
       expect(byRegionCsv.data.csv.length).toBeGreaterThan(0);
     } catch (error) {
       ignoreKnownExperimentalInstability(error, [400, 401, 404, 410, 429]);
+      logLive(
+        `skip experimental.interestByRegionCsv known instability ${describeError(error)}`
+      );
     }
 
     try {
-      const relatedQueriesCsv = await withRateLimitRetry(() =>
-        client.experimental.relatedQueriesCsv({
-          keywords: ["typescript"],
-          geo: "US",
-          time: "today 3-m",
-        })
+      const relatedQueriesCsv = await liveStep(
+        "experimental.relatedQueriesCsv",
+        () =>
+          withRateLimitRetry(() =>
+            client.experimental.relatedQueriesCsv({
+              keywords: ["typescript"],
+              geo: "US",
+              time: "today 3-m",
+            })
+          )
       );
       expect(relatedQueriesCsv.data.csv.length).toBeGreaterThan(0);
     } catch (error) {
       ignoreKnownExperimentalInstability(error, [400, 401, 404, 410, 429]);
+      logLive(
+        `skip experimental.relatedQueriesCsv known instability ${describeError(error)}`
+      );
     }
 
     try {
-      const relatedTopicsCsv = await withRateLimitRetry(() =>
-        client.experimental.relatedTopicsCsv({
-          keywords: ["typescript"],
-          geo: "US",
-          time: "today 3-m",
-        })
+      const relatedTopicsCsv = await liveStep(
+        "experimental.relatedTopicsCsv",
+        () =>
+          withRateLimitRetry(() =>
+            client.experimental.relatedTopicsCsv({
+              keywords: ["typescript"],
+              geo: "US",
+              time: "today 3-m",
+            })
+          )
       );
       expect(relatedTopicsCsv.data.csv.length).toBeGreaterThan(0);
     } catch (error) {
       ignoreKnownExperimentalInstability(error, [400, 401, 404, 410, 429]);
-    }
-
-    try {
-      const hotTrendsLegacy = await withRateLimitRetry(() =>
-        client.experimental.hotTrendsLegacy()
+      logLive(
+        `skip experimental.relatedTopicsCsv known instability ${describeError(error)}`
       );
-      expect(hotTrendsLegacy.data.payload).toBeDefined();
-    } catch (error) {
-      ignoreKnownExperimentalInstability(error, [400, 401, 404, 410, 429]);
-    }
-
-    try {
-      const daily = await withRateLimitRetry(() =>
-        client.dailyTrends({ geo: "US" })
-      );
-      expect(daily.data.days.length).toBeGreaterThan(0);
-      expect(daily.data.trends.length).toBeGreaterThan(0);
-    } catch (error) {
-      expect(isKnownLegacyDailyError(error)).toBe(true);
-    }
-
-    try {
-      const realtime = await withRateLimitRetry(() =>
-        client.realTimeTrends({ geo: "US" })
-      );
-      expect(realtime.data.stories.length).toBeGreaterThan(0);
-    } catch (error) {
-      expect(error).toBeInstanceOf(EndpointUnavailableError);
     }
   }, 900_000);
 });

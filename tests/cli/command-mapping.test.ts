@@ -1,4 +1,4 @@
-import { describe, expect, it } from "bun:test";
+import { describe, expect, it } from "@effect/vitest";
 
 import { runCli } from "../../src/cli/main";
 import { createMemoryIo, createMemoryStore, createMockClient } from "./helpers";
@@ -39,14 +39,6 @@ const scenarios: {
     expectedMethod: "relatedTopics",
   },
   {
-    args: ["daily-trends", "--geo", "US"],
-    expectedMethod: "dailyTrends",
-  },
-  {
-    args: ["real-time-trends", "--geo", "US"],
-    expectedMethod: "realTimeTrends",
-  },
-  {
     args: ["trending-now", "--geo", "US"],
     expectedMethod: "trendingNow",
   },
@@ -63,6 +55,10 @@ const scenarios: {
     expectedMethod: "experimental.trendingArticles",
   },
   {
+    args: ["experimental", "trending-rss", "--geo", "US"],
+    expectedMethod: "experimental.trendingRss",
+  },
+  {
     args: ["experimental", "geo-picker"],
     expectedMethod: "experimental.geoPicker",
   },
@@ -71,16 +67,12 @@ const scenarios: {
     expectedMethod: "experimental.categoryPicker",
   },
   {
-    args: ["experimental", "top-charts", "--geo", "GLOBAL", "--date", "2024"],
-    expectedMethod: "experimental.topCharts",
-  },
-  {
     args: [
       "experimental",
       "interest-over-time-multirange",
       "typescript",
-      "--geo",
-      "US",
+      "--ranges",
+      "2024-01-01 2024-02-01,2024-03-01 2024-04-01",
     ],
     expectedMethod: "experimental.interestOverTimeMultirange",
   },
@@ -99,8 +91,8 @@ const scenarios: {
       "experimental",
       "interest-over-time-multirange-csv",
       "typescript",
-      "--geo",
-      "US",
+      "--ranges",
+      "2024-01-01 2024-02-01,2024-03-01 2024-04-01",
     ],
     expectedMethod: "experimental.interestOverTimeMultirangeCsv",
   },
@@ -123,10 +115,6 @@ const scenarios: {
   {
     args: ["experimental", "related-topics-csv", "typescript", "--geo", "US"],
     expectedMethod: "experimental.relatedTopicsCsv",
-  },
-  {
-    args: ["experimental", "hot-trends-legacy"],
-    expectedMethod: "experimental.hotTrendsLegacy",
   },
 ];
 
@@ -177,5 +165,182 @@ describe("cli command mapping", () => {
       expect(payload.ok).toBe(true);
       expect(payload.endpoint).toBe(scenario.expectedMethod);
     }
+  });
+
+  it("accepts shared flags before the leaf command", async () => {
+    let calledMethod = "";
+
+    const { io, stdout } = createMemoryIo();
+    const store = createMemoryStore();
+    const client = createMockClient({
+      onCall: async (method) => {
+        calledMethod = method;
+        return { data: { method } };
+      },
+    });
+
+    const exitCode = await runCli({
+      argv: [
+        "node",
+        "trendsearch",
+        "--output",
+        "json",
+        "--no-spinner",
+        "autocomplete",
+        "typescript",
+      ],
+      io,
+      env: {},
+      configStore: store,
+      createClient: () => client,
+    });
+
+    expect(exitCode).toBe(0);
+    expect(calledMethod).toBe("autocomplete");
+    expect(JSON.parse(stdout.read())).toMatchObject({
+      ok: true,
+      endpoint: "autocomplete",
+    });
+  });
+
+  it("passes all variadic keywords to explore-like commands", async () => {
+    let calledInput: unknown;
+
+    const { io } = createMemoryIo();
+    const store = createMemoryStore();
+    const client = createMockClient({
+      onCall: async (_method, input) => {
+        calledInput = input;
+        return { data: {} };
+      },
+    });
+
+    const exitCode = await runCli({
+      argv: [
+        "node",
+        "trendsearch",
+        "explore",
+        "typescript",
+        "javascript",
+        "--output",
+        "json",
+        "--no-spinner",
+      ],
+      io,
+      env: {},
+      configStore: store,
+      createClient: () => client,
+    });
+
+    expect(exitCode).toBe(0);
+    expect(calledInput).toMatchObject({
+      keywords: ["typescript", "javascript"],
+    });
+  });
+
+  it("builds comma-separated geo arrays for explore-like commands", async () => {
+    let calledInput: unknown;
+
+    const { io } = createMemoryIo();
+    const client = createMockClient({
+      onCall: async (_method, input) => {
+        calledInput = input;
+        return { data: {} };
+      },
+    });
+
+    const exitCode = await runCli({
+      argv: [
+        "node",
+        "trendsearch",
+        "explore",
+        "typescript",
+        "--geo",
+        "US,CA",
+        "--output",
+        "json",
+        "--no-spinner",
+      ],
+      io,
+      env: {},
+      configStore: createMemoryStore(),
+      createClient: () => client,
+    });
+
+    expect(exitCode).toBe(0);
+    expect(calledInput).toMatchObject({
+      keywords: ["typescript"],
+      geo: ["US", "CA"],
+    });
+  });
+
+  it("builds trending RSS request payloads", async () => {
+    let calledInput: unknown;
+
+    const { io } = createMemoryIo();
+    const client = createMockClient({
+      onCall: async (_method, input) => {
+        calledInput = input;
+        return { data: { items: [] } };
+      },
+    });
+
+    const exitCode = await runCli({
+      argv: [
+        "node",
+        "trendsearch",
+        "experimental",
+        "trending-rss",
+        "--geo",
+        "GB",
+        "--output",
+        "json",
+        "--no-spinner",
+      ],
+      io,
+      env: {},
+      configStore: createMemoryStore(),
+      createClient: () => client,
+    });
+
+    expect(exitCode).toBe(0);
+    expect(calledInput).toEqual({ geo: "GB" });
+  });
+
+  it("builds JSON article-key payloads", async () => {
+    let calledInput: unknown;
+
+    const { io } = createMemoryIo();
+    const client = createMockClient({
+      onCall: async (_method, input) => {
+        calledInput = input;
+        return { data: { articles: [] } };
+      },
+    });
+
+    const exitCode = await runCli({
+      argv: [
+        "node",
+        "trendsearch",
+        "trending-articles",
+        "--article-key",
+        '[1,"en","US"]',
+        "--article-count",
+        "2",
+        "--output",
+        "json",
+        "--no-spinner",
+      ],
+      io,
+      env: {},
+      configStore: createMemoryStore(),
+      createClient: () => client,
+    });
+
+    expect(exitCode).toBe(0);
+    expect(calledInput).toEqual({
+      articleKeys: [[1, "en", "US"]],
+      articleCount: 2,
+    });
   });
 });

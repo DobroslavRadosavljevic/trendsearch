@@ -1,52 +1,73 @@
-import { describe, expect, it } from "bun:test";
+import { describe, expect, it } from "@effect/vitest";
+import { Effect } from "effect";
 
 import { RateLimiter } from "../../src/core/resilience/rate-limiter";
 
 describe("RateLimiter", () => {
-  it("limits concurrent tasks", async () => {
-    const limiter = new RateLimiter({ maxConcurrent: 1, minDelayMs: 0 });
-    const order: number[] = [];
+  it.live("limits concurrent tasks", () =>
+    Effect.gen(function* testEffect() {
+      const limiter = new RateLimiter({ maxConcurrent: 1, minDelayMs: 0 });
+      const order: number[] = [];
 
-    await Promise.all([
-      limiter.schedule(async () => {
-        order.push(1);
-        await Bun.sleep(10);
-        order.push(2);
-      }),
-      limiter.schedule(async () => {
-        order.push(3);
-      }),
-    ]);
+      yield* Effect.all(
+        [
+          limiter.scheduleEffect(
+            Effect.gen(function* firstTask() {
+              order.push(1);
+              yield* Effect.sleep(10);
+              order.push(2);
+            })
+          ),
+          limiter.scheduleEffect(
+            Effect.sync(() => {
+              order.push(3);
+            })
+          ),
+        ],
+        { concurrency: "unbounded" }
+      );
 
-    expect(order).toEqual([1, 2, 3]);
-  });
+      expect(order).toEqual([1, 2, 3]);
+    })
+  );
 
-  it("applies minimum delay between task starts", async () => {
-    const minDelayMs = 30;
-    const limiter = new RateLimiter({ maxConcurrent: 3, minDelayMs });
-    const starts: number[] = [];
-    const t0 = Date.now();
+  it.live("applies minimum delay between task starts", () =>
+    Effect.gen(function* testEffect() {
+      const minDelayMs = 30;
+      const limiter = new RateLimiter({ maxConcurrent: 3, minDelayMs });
+      const starts: number[] = [];
+      const t0 = Date.now();
 
-    await Promise.all([
-      limiter.schedule(async () => {
-        starts.push(Date.now() - t0);
-      }),
-      limiter.schedule(async () => {
-        starts.push(Date.now() - t0);
-      }),
-      limiter.schedule(async () => {
-        starts.push(Date.now() - t0);
-      }),
-    ]);
+      yield* Effect.all(
+        [
+          limiter.scheduleEffect(
+            Effect.sync(() => {
+              starts.push(Date.now() - t0);
+            })
+          ),
+          limiter.scheduleEffect(
+            Effect.sync(() => {
+              starts.push(Date.now() - t0);
+            })
+          ),
+          limiter.scheduleEffect(
+            Effect.sync(() => {
+              starts.push(Date.now() - t0);
+            })
+          ),
+        ],
+        { concurrency: "unbounded" }
+      );
 
-    expect(starts.length).toBe(3);
-    const [firstStart, secondStart, thirdStart] = starts as [
-      number,
-      number,
-      number,
-    ];
+      expect(starts.length).toBe(3);
+      const [firstStart, secondStart, thirdStart] = starts as [
+        number,
+        number,
+        number,
+      ];
 
-    expect(secondStart).toBeGreaterThanOrEqual(firstStart + 20);
-    expect(thirdStart).toBeGreaterThanOrEqual(secondStart + 20);
-  });
+      expect(secondStart).toBeGreaterThanOrEqual(firstStart + 20);
+      expect(thirdStart).toBeGreaterThanOrEqual(secondStart + 20);
+    })
+  );
 });

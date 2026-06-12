@@ -1,28 +1,35 @@
-import { TrendSearchError } from "./trendsearch-error";
+import { Data, Predicate } from "effect";
 
-export class EndpointUnavailableError extends TrendSearchError {
-  public readonly endpoint: string;
-  public readonly status?: number;
-  public readonly replacements: string[];
+/**
+ * Error emitted for legacy Google routes that are known to be intermittently or
+ * permanently unavailable.
+ */
+export class EndpointUnavailableError extends Data.TaggedError(
+  "EndpointUnavailableError"
+)<{
+  /** Logical endpoint name. */
+  readonly endpoint: string;
+  /** HTTP status returned by Google, when known. */
+  readonly status?: number;
+  /** Suggested replacement endpoint names. */
+  readonly replacements?: readonly string[];
+}> {
+  /** Stable machine-readable error code. */
+  readonly code = "ENDPOINT_UNAVAILABLE_ERROR" as const;
 
-  constructor(args: {
-    endpoint: string;
-    status?: number;
-    replacements?: string[];
-  }) {
-    const replacements = args.replacements ?? [];
+  /** Human-readable diagnostic message. */
+  get message(): string {
     const replacementHint =
-      replacements.length > 0
-        ? ` Use '${replacements.join("', '")}' instead.`
+      (this.replacements ?? []).length > 0
+        ? ` Use '${(this.replacements ?? []).join("', '")}' instead.`
         : "";
 
-    super(
-      `Endpoint '${args.endpoint}' is unavailable${args.status ? ` (HTTP ${args.status})` : ""}.${replacementHint}`,
-      "ENDPOINT_UNAVAILABLE_ERROR"
-    );
-
-    this.endpoint = args.endpoint;
-    this.status = args.status;
-    this.replacements = replacements;
+    return `Endpoint '${this.endpoint}' is unavailable${this.status ? ` (HTTP ${this.status})` : ""}.${replacementHint}`;
   }
 }
+
+/** Returns true when a value is a tagged endpoint-unavailable error. */
+export const isEndpointUnavailableError = (
+  error: unknown
+): error is EndpointUnavailableError =>
+  Predicate.isTagged(error, "EndpointUnavailableError");

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "bun:test";
+import { describe, expect, it } from "@effect/vitest";
 
 import { categoryPickerEndpoint } from "../../src/endpoints/experimental/category-picker";
 import {
@@ -9,12 +9,14 @@ import {
   relatedTopicsCsvEndpoint,
 } from "../../src/endpoints/experimental/csv";
 import { geoPickerEndpoint } from "../../src/endpoints/experimental/geo-picker";
-import { hotTrendsLegacyEndpoint } from "../../src/endpoints/experimental/hot-trends-legacy";
 import { interestOverTimeMultirangeEndpoint } from "../../src/endpoints/experimental/interest-over-time-multirange";
-import { topChartsEndpoint } from "../../src/endpoints/experimental/top-charts";
 import { experimentalTrendingArticlesEndpoint } from "../../src/endpoints/experimental/trending-articles";
 import { experimentalTrendingNowEndpoint } from "../../src/endpoints/experimental/trending-now";
-import { SchemaValidationError } from "../../src/errors";
+import { trendingRssEndpoint } from "../../src/endpoints/experimental/trending-rss";
+import {
+  SchemaValidationError,
+  UnexpectedResponseError,
+} from "../../src/errors";
 import { createMockContext, fixtureJson, fixtureText } from "../helpers";
 
 describe("experimental endpoint contracts", () => {
@@ -51,6 +53,70 @@ describe("experimental endpoint contracts", () => {
     });
 
     expect(result.data.articles.length).toBe(2);
+  });
+
+  it("parses trending RSS XML", async () => {
+    const ctx = createMockContext({
+      textByEndpoint: {
+        "experimental.trendingRss": await fixtureText("trending-rss", "ok.xml"),
+      },
+    });
+
+    const result = await trendingRssEndpoint(ctx, { geo: "US" });
+
+    expect(result.data.items).toHaveLength(1);
+    expect(result.data.items[0]?.title).toBe("typescript & effect");
+    expect(result.data.items[0]?.news).toHaveLength(2);
+    expect(result.data.items[0]?.news[0]?.url).toBe(
+      "https://example.com/effect-v4"
+    );
+  });
+
+  it("defaults trending RSS geo and requests the RSS path", async () => {
+    const calls: unknown[] = [];
+    const ctx = createMockContext({
+      textByEndpoint: {
+        "experimental.trendingRss": await fixtureText("trending-rss", "ok.xml"),
+      },
+      onRequestText: (input) => {
+        calls.push(input);
+      },
+    });
+
+    await trendingRssEndpoint(ctx);
+
+    expect(calls).toEqual([
+      expect.objectContaining({
+        endpoint: "experimental.trendingRss",
+        path: "/trending/rss",
+        query: { geo: "US" },
+      }),
+    ]);
+  });
+
+  it("throws for malformed RSS without items", async () => {
+    const ctx = createMockContext({
+      textByEndpoint: {
+        "experimental.trendingRss": "<html>blocked</html>",
+      },
+    });
+
+    await expect(
+      trendingRssEndpoint(ctx, { geo: "US" })
+    ).rejects.toBeInstanceOf(UnexpectedResponseError);
+  });
+
+  it("throws schema validation error for RSS items missing required fields", async () => {
+    const ctx = createMockContext({
+      textByEndpoint: {
+        "experimental.trendingRss":
+          "<rss><channel><item><title /></item></channel></rss>",
+      },
+    });
+
+    await expect(
+      trendingRssEndpoint(ctx, { geo: "US" })
+    ).rejects.toBeInstanceOf(SchemaValidationError);
   });
 
   it("parses geo picker data", async () => {
@@ -115,26 +181,44 @@ describe("experimental endpoint contracts", () => {
     ).rejects.toBeInstanceOf(SchemaValidationError);
   });
 
-  it("parses top charts data", async () => {
+  it("throws unexpected response error when trendingNow rows are absent", async () => {
     const ctx = createMockContext({
-      jsonByEndpoint: {
-        "experimental.topCharts": await fixtureJson("top-charts", "ok.json"),
+      textByEndpoint: {
+        "experimental.trendingNow": ')]}\'\n[["wrb.fr","i0OFE","[]"]]',
       },
     });
 
-    const result = await topChartsEndpoint(ctx, {
-      date: 2024,
-      geo: "GLOBAL",
+    await expect(
+      experimentalTrendingNowEndpoint(ctx, {
+        geo: "US",
+        language: "en",
+        hours: 24,
+      })
+    ).rejects.toBeInstanceOf(UnexpectedResponseError);
+  });
+
+  it("throws unexpected response error when trendingArticles rows are absent", async () => {
+    const ctx = createMockContext({
+      textByEndpoint: {
+        "experimental.trendingArticles": ')]}\'\n[["wrb.fr","w4opAf","[]"]]',
+      },
     });
 
-    expect(result.data.charts.length).toBeGreaterThan(0);
-    expect(result.data.items.length).toBeGreaterThan(0);
+    await expect(
+      experimentalTrendingArticlesEndpoint(ctx, {
+        articleKeys: [[1, "en", "US"]],
+        articleCount: 1,
+      })
+    ).rejects.toBeInstanceOf(UnexpectedResponseError);
   });
 
   it("parses interest over time multirange data", async () => {
     const ctx = createMockContext({
       jsonByEndpoint: {
-        explore: await fixtureJson("explore", "ok.json"),
+        "experimental.interestOverTimeMultirange.explore": await fixtureJson(
+          "explore",
+          "ok.json"
+        ),
         "experimental.interestOverTimeMultirange": await fixtureJson(
           "interest-over-time-multirange",
           "ok.json"
@@ -143,8 +227,11 @@ describe("experimental endpoint contracts", () => {
     });
 
     const result = await interestOverTimeMultirangeEndpoint(ctx, {
-      keywords: ["typescript"],
-      geo: "US",
+      keyword: "typescript",
+      ranges: [
+        { time: "2024-01-01 2024-02-01", geo: "US" },
+        { time: "2024-03-01 2024-04-01", geo: "US" },
+      ],
     });
 
     expect(result.data.timeline.length).toBeGreaterThan(0);
@@ -154,6 +241,10 @@ describe("experimental endpoint contracts", () => {
     const ctx = createMockContext({
       jsonByEndpoint: {
         explore: await fixtureJson("explore", "ok.json"),
+        "experimental.interestOverTimeMultirangeCsv.explore": await fixtureJson(
+          "explore",
+          "ok.json"
+        ),
       },
       textByEndpoint: {
         "experimental.interestOverTimeCsv": await fixtureText(
@@ -186,8 +277,11 @@ describe("experimental endpoint contracts", () => {
     expect(interestCsv.data.csv.length).toBeGreaterThan(0);
 
     const multirangeCsv = await interestOverTimeMultirangeCsvEndpoint(ctx, {
-      keywords: ["typescript"],
-      geo: "US",
+      keyword: "typescript",
+      ranges: [
+        { time: "2024-01-01 2024-02-01", geo: "US" },
+        { time: "2024-03-01 2024-04-01", geo: "US" },
+      ],
     });
     expect(multirangeCsv.data.csv.length).toBeGreaterThan(0);
 
@@ -209,19 +303,5 @@ describe("experimental endpoint contracts", () => {
       geo: "US",
     });
     expect(relatedTopicsCsv.data.csv.length).toBeGreaterThan(0);
-  });
-
-  it("parses legacy hot trends payload", async () => {
-    const ctx = createMockContext({
-      jsonByEndpoint: {
-        "experimental.hotTrendsLegacy": await fixtureJson(
-          "hot-trends-legacy",
-          "ok.json"
-        ),
-      },
-    });
-
-    const result = await hotTrendsLegacyEndpoint(ctx);
-    expect(result.data.payload).toBeDefined();
   });
 });

@@ -1,23 +1,22 @@
 import type { EndpointDebugOptions } from "../client/public-types";
 
 import { validateSchema } from "../core/http/validate-schema";
-import { selectWidget } from "../parsers/select-widget";
 import {
   interestOverTimeRequestSchema,
   interestOverTimeResponseSchema,
   type InterestOverTimePoint,
   type InterestOverTimeResponse,
 } from "../schemas";
-import { exploreEndpoint } from "./explore";
 import {
   type EndpointContext,
   type EndpointResultWithRaw,
   resolveCommon,
   withOptionalRaw,
 } from "./shared";
+import { fetchExploreWidget } from "./widget";
 
 export interface InterestOverTimeData {
-  timeline: InterestOverTimePoint[];
+  timeline: readonly InterestOverTimePoint[];
 }
 
 export type InterestOverTimeResult = EndpointResultWithRaw<
@@ -37,11 +36,11 @@ export const interestOverTimeEndpoint = async (
   });
 
   const common = resolveCommon(ctx, request);
-  const explore = await exploreEndpoint(ctx, request);
-  const widget = selectWidget({
+  const widget = await fetchExploreWidget({
+    ctx,
     endpoint: "interestOverTime",
-    widgets: explore.data.widgets,
-    id: "TIMESERIES",
+    request,
+    widgetId: "TIMESERIES",
   });
 
   const responseJson = await ctx.requestJson({

@@ -1,23 +1,22 @@
 import type { EndpointDebugOptions } from "../client/public-types";
 
 import { validateSchema } from "../core/http/validate-schema";
-import { selectWidget } from "../parsers/select-widget";
 import {
   interestByRegionRequestSchema,
   interestByRegionResponseSchema,
   type GeoMapData,
   type InterestByRegionResponse,
 } from "../schemas";
-import { exploreEndpoint } from "./explore";
 import {
   type EndpointContext,
   type EndpointResultWithRaw,
   resolveCommon,
   withOptionalRaw,
 } from "./shared";
+import { fetchExploreWidget } from "./widget";
 
 export interface InterestByRegionData {
-  regions: GeoMapData[];
+  regions: readonly GeoMapData[];
 }
 
 export type InterestByRegionResult = EndpointResultWithRaw<
@@ -37,11 +36,12 @@ export const interestByRegionEndpoint = async (
   });
 
   const common = resolveCommon(ctx, request);
-  const explore = await exploreEndpoint(ctx, request);
-  const widget = selectWidget({
+  const { resolution: _resolution, ...exploreRequest } = request;
+  const widget = await fetchExploreWidget({
+    ctx,
     endpoint: "interestByRegion",
-    widgets: explore.data.widgets,
-    id: "GEO_MAP",
+    request: exploreRequest,
+    widgetId: "GEO_MAP",
   });
 
   const widgetRequest = {

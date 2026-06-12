@@ -1,19 +1,42 @@
-import type { ZodType, infer as ZodInfer } from "zod";
+import { Schema, SchemaIssue } from "effect";
 
 import { SchemaValidationError } from "../../errors";
 
-export const validateSchema = <TSchema extends ZodType>(args: {
-  endpoint: string;
-  schema: TSchema;
-  data: unknown;
-}): ZodInfer<TSchema> => {
-  const result = args.schema.safeParse(args.data);
-  if (!result.success) {
-    const issues = result.error.issues.map(
-      (issue) => `${issue.path.join(".") || "(root)"}: ${issue.message}`
-    );
-    throw new SchemaValidationError({ endpoint: args.endpoint, issues });
-  }
+const formatIssue = SchemaIssue.makeFormatterDefault();
 
-  return result.data;
+const toIssues = (error: Schema.SchemaError): string[] => [
+  formatIssue(error.issue),
+];
+
+/**
+ * Decodes unknown input with Effect Schema and wraps schema errors in the
+ * package error taxonomy.
+ */
+export const validateSchema = <TSchema extends Schema.Top>(args: {
+  endpoint: string;
+  schema: TSchema & Schema.Decoder<unknown>;
+  data: unknown;
+}): TSchema["Type"] => {
+  try {
+    return Schema.decodeUnknownSync(args.schema, {
+      errors: "all",
+      onExcessProperty: args.endpoint.endsWith(".request")
+        ? "error"
+        : "preserve",
+    })(args.data);
+  } catch (error) {
+    if (error instanceof Schema.SchemaError) {
+      throw new SchemaValidationError({
+        endpoint: args.endpoint,
+        issues: toIssues(error),
+        cause: error,
+      });
+    }
+
+    throw new SchemaValidationError({
+      endpoint: args.endpoint,
+      issues: [error instanceof Error ? error.message : String(error)],
+      cause: error,
+    });
+  }
 };

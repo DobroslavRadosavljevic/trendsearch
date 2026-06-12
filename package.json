@@ -1,6 +1,6 @@
 {
   "name": "trendsearch",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Google Trends API fetching library for Node.js and Bun.",
   "keywords": [
     "api",
@@ -20,7 +20,7 @@
     "url": "git+https://github.com/DobroslavRadosavljevic/trendsearch.git"
   },
   "bin": {
-    "trendsearch": "./bin/trendsearch.mjs"
+    "trendsearch": "bin/trendsearch.mjs"
   },
   "files": [
     "dist",
@@ -37,6 +37,12 @@
       "require": null,
       "default": "./dist/index.mjs"
     },
+    "./effect": {
+      "types": "./dist/effect.d.mts",
+      "import": "./dist/effect.mjs",
+      "require": null,
+      "default": "./dist/effect.mjs"
+    },
     "./package.json": "./package.json"
   },
   "scripts": {
@@ -44,17 +50,17 @@
     "dev": "tsdown --watch",
     "cli": "bun run ./src/cli/main.ts",
     "test": "bun run test:all",
-    "test:unit": "bun test ./tests/unit",
-    "test:cli": "bun test ./tests/cli",
-    "test:contracts": "bun test ./tests/contracts",
-    "test:live": "TRENDSEARCH_LIVE=1 bun test ./tests/live",
+    "test:unit": "vitest run tests/unit",
+    "test:cli": "vitest run tests/cli",
+    "test:contracts": "vitest run tests/contracts",
+    "test:live": "TRENDSEARCH_LIVE=1 vitest run tests/live --testTimeout 240000",
     "test:all": "bun run test:unit && bun run test:cli && bun run test:contracts",
     "fixtures:record": "bun ./scripts/record-fixtures.ts",
-    "lint": "bun ultracite check",
-    "format": "bun ultracite fix",
+    "lint": "bun ultracite check .changeset .github bin scripts src tests *.md *.json *.jsonc *.ts",
+    "format": "bun ultracite fix .changeset .github bin scripts src tests *.md *.json *.jsonc *.ts",
     "typecheck": "tsc --project tsconfig.typecheck.json",
     "check:pack": "npm pack --dry-run",
-    "check:package": "bunx --bun publint && bunx --bun @arethetypeswrong/cli --pack --profile esm-only .",
+    "check:package": "bun ./scripts/check-package.ts",
     "test:consumer": "bun ./scripts/consumer-smoke.ts",
     "check:all": "bun run lint && bun run typecheck && bun run test:all && bun run build && bun run check:pack && bun run check:package && bun run test:consumer",
     "changeset": "changeset",
@@ -66,35 +72,24 @@
     "prepublishOnly": "bun run check:all"
   },
   "dependencies": {
-    "@clack/prompts": "^1.0.1",
-    "commander": "^14.0.3",
-    "conf": "^15.1.0",
-    "p-queue": "^9.1.0",
-    "p-retry": "^7.1.1",
-    "zod": "^4.1.5"
+    "@effect/platform-node": "4.0.0-beta.80",
+    "effect": "4.0.0-beta.80"
   },
   "devDependencies": {
     "@arethetypeswrong/cli": "^0.18.2",
     "@changesets/cli": "^2.29.7",
     "@commitlint/cli": "^20.4.1",
     "@commitlint/config-conventional": "^20.4.1",
+    "@effect/vitest": "4.0.0-beta.80",
     "@types/bun": "1.3.9",
     "husky": "^9.1.7",
-    "lint-staged": "^16.2.7",
     "oxfmt": "^0.28.0",
     "oxlint": "^1.43.0",
     "publint": "^0.3.15",
     "tsdown": "^0.20.3",
     "typescript": "^5.9.3",
-    "ultracite": "7.1.5"
-  },
-  "lint-staged": {
-    "*.{ts,tsx,js,jsx,mjs,cjs}": [
-      "bun ultracite fix"
-    ],
-    "*.{json,md,yml,yaml}": [
-      "bun ultracite fix"
-    ]
+    "ultracite": "7.1.5",
+    "vitest": "4.1.4"
   },
   "engines": {
     "node": ">=20"

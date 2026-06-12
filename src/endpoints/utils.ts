@@ -12,8 +12,8 @@ export const toLanguageCode = (hl: string): string =>
 
 export const buildComparisonItems = (args: {
   endpoint: string;
-  keywords: string[];
-  geo?: string | string[];
+  keywords: readonly string[];
+  geo?: string | readonly string[];
   time: string;
 }): { keyword: string; geo?: string; time: string }[] => {
   const { keywords, geo, time } = args;

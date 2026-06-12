@@ -1,6 +1,7 @@
-import { describe, expect, it } from "bun:test";
+import { describe, expect, it } from "@effect/vitest";
 
-import { fetchGoogleJson } from "../../src/core/http/fetch-json";
+import { MemoryCookieStore } from "../../src/core/http/cookies";
+import { fetchGoogleJson } from "../../src/core/http/transport";
 import { RateLimiter } from "../../src/core/resilience/rate-limiter";
 import { RateLimitError, TransportError } from "../../src/errors";
 
@@ -217,5 +218,155 @@ describe("fetchGoogleJson", () => {
 
     expect(data).toEqual({ ok: true });
     expect(capturedHeaders?.get("accept-language")).toBe("de-DE");
+  });
+
+  it("throws TransportError for invalid JSON payloads", async () => {
+    const runtime = {
+      baseUrl: "https://trends.google.com",
+      fetchFn: async () => new Response("not-json", { status: 200 }),
+      timeoutMs: 1000,
+      retryConfig: {
+        maxRetries: 0,
+        baseDelayMs: 1,
+        maxDelayMs: 1,
+      },
+      rateLimiter: new RateLimiter({ maxConcurrent: 1, minDelayMs: 0 }),
+      cookieStore: undefined,
+      proxyHook: undefined,
+      userAgent: undefined,
+    } as const;
+
+    await expect(
+      fetchGoogleJson({
+        runtime,
+        request: {
+          endpoint: "test",
+          path: "/trends/api/example",
+        },
+      })
+    ).rejects.toMatchObject({
+      code: "TRANSPORT_ERROR",
+      responseBody: "not-json",
+    });
+  });
+
+  it("applies proxy hook URL and init overrides", async () => {
+    let capturedUrl = "";
+    let capturedHeader: string | null = null;
+
+    const runtime = {
+      baseUrl: "https://trends.google.com",
+      fetchFn: async (input: string, init?: RequestInit) => {
+        capturedUrl = input;
+        capturedHeader = new Headers(init?.headers).get("x-proxy");
+        return new Response('{"ok":true}', { status: 200 });
+      },
+      timeoutMs: 1000,
+      retryConfig: {
+        maxRetries: 0,
+        baseDelayMs: 1,
+        maxDelayMs: 1,
+      },
+      rateLimiter: new RateLimiter({ maxConcurrent: 1, minDelayMs: 0 }),
+      cookieStore: undefined,
+      proxyHook: async ({ init }: { init: RequestInit }) => ({
+        url: "https://proxy.example.test/trends/api/example",
+        init: {
+          ...init,
+          headers: {
+            "x-proxy": "1",
+          },
+        },
+      }),
+      userAgent: undefined,
+    } as const;
+
+    const data = await fetchGoogleJson({
+      runtime,
+      request: {
+        endpoint: "test",
+        path: "/trends/api/example",
+      },
+    });
+
+    expect(data).toEqual({ ok: true });
+    expect(capturedUrl).toBe("https://proxy.example.test/trends/api/example");
+    expect(capturedHeader).toBe("1");
+  });
+
+  it("sets user-agent and persists response cookies by origin", async () => {
+    const cookieStore = new MemoryCookieStore();
+    const capturedHeaders: (string | null)[] = [];
+
+    const runtime = {
+      baseUrl: "https://trends.google.com",
+      fetchFn: async (_input: string, init?: RequestInit) => {
+        const headers = new Headers(init?.headers);
+        capturedHeaders.push(headers.get("cookie"));
+        expect(headers.get("user-agent")).toBe("trendsearch-test");
+        return new Response('{"ok":true}', {
+          status: 200,
+          headers: {
+            "set-cookie": "SID=abc; Path=/; HttpOnly",
+          },
+        });
+      },
+      timeoutMs: 1000,
+      retryConfig: {
+        maxRetries: 0,
+        baseDelayMs: 1,
+        maxDelayMs: 1,
+      },
+      rateLimiter: new RateLimiter({ maxConcurrent: 1, minDelayMs: 0 }),
+      cookieStore,
+      proxyHook: undefined,
+      userAgent: "trendsearch-test",
+    } as const;
+
+    for (let index = 0; index < 2; index += 1) {
+      await fetchGoogleJson({
+        runtime,
+        request: {
+          endpoint: "test",
+          path: "/trends/api/example",
+        },
+      });
+    }
+
+    expect(capturedHeaders).toEqual([null, "SID=abc"]);
+  });
+
+  it("fails timed-out requests as TransportError", async () => {
+    const runtime = {
+      baseUrl: "https://trends.google.com",
+      fetchFn: async () =>
+        new Promise<Response>((resolve) => {
+          setTimeout(() => {
+            resolve(new Response('{"late":true}', { status: 200 }));
+          }, 25);
+        }),
+      timeoutMs: 1,
+      retryConfig: {
+        maxRetries: 0,
+        baseDelayMs: 1,
+        maxDelayMs: 1,
+      },
+      rateLimiter: new RateLimiter({ maxConcurrent: 1, minDelayMs: 0 }),
+      cookieStore: undefined,
+      proxyHook: undefined,
+      userAgent: undefined,
+    } as const;
+
+    await expect(
+      fetchGoogleJson({
+        runtime,
+        request: {
+          endpoint: "test",
+          path: "/trends/api/example",
+        },
+      })
+    ).rejects.toMatchObject({
+      code: "TRANSPORT_ERROR",
+    });
   });
 });

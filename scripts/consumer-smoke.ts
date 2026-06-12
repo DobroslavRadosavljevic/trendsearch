@@ -106,7 +106,11 @@ const main = async (): Promise<void> => {
   }
 
   const npmCommand = await getNpmCommand();
-  const packResult = await runNpm(npmCommand, ["pack", "--json"], repoRoot);
+  const packResult = await runNpm(
+    npmCommand,
+    ["pack", "--json", "--dry-run=false"],
+    repoRoot
+  );
   const packOutput = JSON.parse(packResult.stdout) as NpmPackEntry[];
   const tarballName = packOutput?.[0]?.filename;
 
@@ -135,7 +139,7 @@ const main = async (): Promise<void> => {
 
     await runNpm(
       npmCommand,
-      ["install", "--no-audit", "--no-fund", tarballPath],
+      ["install", "--no-audit", "--no-fund", "--dry-run=false", tarballPath],
       tempDir
     );
 
@@ -152,7 +156,71 @@ const main = async (): Promise<void> => {
         [
           "--input-type=module",
           "-e",
-          `const mod = await import(${JSON.stringify(packageName)}); const required = ["createClient","autocomplete","explore","interestOverTime","interestByRegion","relatedQueries","relatedTopics","dailyTrends","realTimeTrends","trendingNow","trendingArticles","experimental","schemas","EndpointUnavailableError"]; for (const key of required) { if (!(key in mod)) throw new Error("Missing export: " + key); } if (typeof mod.createClient !== "function") throw new Error("Expected 'createClient' export to be a function.");`,
+          `const mod = await import(${JSON.stringify(packageName)}); const required = ["createClient","autocomplete","explore","interestOverTime","interestByRegion","relatedQueries","relatedTopics","trendingNow","trendingArticles","experimental","schemas","EndpointUnavailableError","RateLimitError","SchemaValidationError","TransportError","UnexpectedResponseError","isEndpointUnavailableError","isRateLimitError","isSchemaValidationError","isTransportError","isUnexpectedResponseError","isTrendSearchError"]; for (const key of required) { if (!(key in mod)) throw new Error("Missing export: " + key); } if (typeof mod.createClient !== "function") throw new Error("Expected 'createClient' export to be a function."); const client = mod.createClient({ fetch: async () => new Response(JSON.stringify({ default: { topics: [] } })) }); const promise = client.autocomplete({ keyword: "typescript" }); if (!promise || typeof promise.then !== "function") throw new Error("Main createClient must expose Promise-returning endpoints."); await promise; const transport = new mod.TransportError({ message: "x", url: "https://example.test" }); if (transport._tag !== "TransportError" || transport.code !== "TRANSPORT_ERROR" || !mod.isTransportError(transport) || !mod.isTrendSearchError(transport)) throw new Error("Expected tagged transport error guards to work.");`,
+        ],
+        tempDir
+      );
+
+      const effectTypesPath = join(tempDir, "effect-types.ts");
+      await Bun.write(
+        effectTypesPath,
+        `
+import { Effect } from "effect";
+import {
+  createClient,
+  TrendSearch,
+  type EffectTrendSearchClient,
+  type TrendSearchFailure,
+} from ${JSON.stringify(`${packageName}/effect`)};
+
+const client: EffectTrendSearchClient = createClient();
+const program: Effect.Effect<number, TrendSearchFailure> = Effect.gen(function* () {
+  const result = yield* client.autocomplete({ keyword: "typescript" });
+  return result.data.topics.length;
+});
+
+const recovered = program.pipe(
+  Effect.catchTag("TransportError", () => Effect.succeed(0))
+);
+
+const serviceProgram = TrendSearch.use((service) =>
+  service.relatedQueries({ keywords: ["typescript"] })
+);
+
+void recovered;
+void serviceProgram;
+`
+      );
+
+      await runNpm(
+        npmCommand,
+        [
+          "exec",
+          "--yes",
+          "--package=typescript",
+          "--",
+          "tsc",
+          "--noEmit",
+          "--target",
+          "ES2022",
+          "--module",
+          "NodeNext",
+          "--moduleResolution",
+          "NodeNext",
+          "--strict",
+          "--skipLibCheck",
+          effectTypesPath,
+        ],
+        tempDir
+      );
+
+      await runWithNodeMajor(
+        npmCommand,
+        nodeMajor,
+        [
+          "--input-type=module",
+          "-e",
+          `const { Effect } = await import("effect"); const mod = await import(${JSON.stringify(`${packageName}/effect`)}); const required = ["createClient","createEffectClient","autocomplete","explore","interestOverTime","interestByRegion","relatedQueries","relatedTopics","trendingNow","trendingArticles","experimental","schemas","UnexpectedResponseError","isUnexpectedResponseError"]; for (const key of required) { if (!(key in mod)) throw new Error("Missing effect export: " + key); } const client = mod.createClient({ fetch: async () => new Response(JSON.stringify({ default: { topics: [] } })), rateLimit: { maxConcurrent: 1, minDelayMs: 0 }, retries: { maxRetries: 0 } }); const program = client.autocomplete({ keyword: "typescript" }); if (!program || typeof program.pipe !== "function") throw new Error("Effect createClient must expose Effect-returning endpoints."); const result = await Effect.runPromise(program); if (!Array.isArray(result.data.topics)) throw new Error("Expected Effect endpoint output envelope.");`,
         ],
         tempDir
       );
@@ -171,9 +239,19 @@ const main = async (): Promise<void> => {
         npmCommand,
         nodeMajor,
         [
+          "-e",
+          `try { require(${JSON.stringify(`${packageName}/effect`)}); throw new Error("Expected require() to fail for ESM-only effect subpath."); } catch (error) { const allowed = new Set(["ERR_REQUIRE_ESM", "ERR_PACKAGE_PATH_NOT_EXPORTED"]); if (!allowed.has(error?.code)) throw error; }`,
+        ],
+        tempDir
+      );
+
+      await runWithNodeMajor(
+        npmCommand,
+        nodeMajor,
+        [
           "--input-type=module",
           "-e",
-          `import { createRequire } from "node:module"; import { join, dirname } from "node:path"; import { spawnSync } from "node:child_process"; const require = createRequire(import.meta.url); const pkgPath = require.resolve(${JSON.stringify(`${packageName}/package.json`)}); const pkg = require(pkgPath); const binRel = typeof pkg.bin === "string" ? pkg.bin : pkg.bin?.trendsearch; if (!binRel) throw new Error("Missing trendsearch bin entry."); const binPath = join(dirname(pkgPath), binRel); const help = spawnSync(process.execPath, [binPath, "--help"], { encoding: "utf8" }); if (help.status !== 0) throw new Error("trendsearch --help failed: " + (help.stderr || help.stdout)); if (!help.stdout.includes("Usage")) throw new Error("Expected usage output from trendsearch --help.");`,
+          `import { createRequire } from "node:module"; import { join, dirname } from "node:path"; import { spawnSync } from "node:child_process"; const require = createRequire(import.meta.url); const pkgPath = require.resolve(${JSON.stringify(`${packageName}/package.json`)}); const pkg = require(pkgPath); const binRel = typeof pkg.bin === "string" ? pkg.bin : pkg.bin?.trendsearch; if (!binRel) throw new Error("Missing trendsearch bin entry."); const binPath = join(dirname(pkgPath), binRel); const help = spawnSync(process.execPath, [binPath, "--help"], { encoding: "utf8" }); if (help.status !== 0) throw new Error("trendsearch --help failed: " + (help.stderr || help.stdout)); if (!help.stdout.toLowerCase().includes("usage")) throw new Error("Expected usage output from trendsearch --help.");`,
         ],
         tempDir
       );

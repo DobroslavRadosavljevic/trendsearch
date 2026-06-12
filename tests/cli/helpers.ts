@@ -87,10 +87,6 @@ export const createMockClient = (args: {
       "relatedQueries"
     ) as TrendSearchClient["relatedQueries"],
     relatedTopics: call("relatedTopics") as TrendSearchClient["relatedTopics"],
-    dailyTrends: call("dailyTrends") as TrendSearchClient["dailyTrends"],
-    realTimeTrends: call(
-      "realTimeTrends"
-    ) as TrendSearchClient["realTimeTrends"],
     trendingNow: call("trendingNow") as TrendSearchClient["trendingNow"],
     trendingArticles: call(
       "trendingArticles"
@@ -102,15 +98,15 @@ export const createMockClient = (args: {
       trendingArticles: call(
         "experimental.trendingArticles"
       ) as TrendSearchClient["experimental"]["trendingArticles"],
+      trendingRss: call(
+        "experimental.trendingRss"
+      ) as TrendSearchClient["experimental"]["trendingRss"],
       geoPicker: call(
         "experimental.geoPicker"
       ) as TrendSearchClient["experimental"]["geoPicker"],
       categoryPicker: call(
         "experimental.categoryPicker"
       ) as TrendSearchClient["experimental"]["categoryPicker"],
-      topCharts: call(
-        "experimental.topCharts"
-      ) as TrendSearchClient["experimental"]["topCharts"],
       interestOverTimeMultirange: call(
         "experimental.interestOverTimeMultirange"
       ) as TrendSearchClient["experimental"]["interestOverTimeMultirange"],
@@ -129,9 +125,6 @@ export const createMockClient = (args: {
       relatedTopicsCsv: call(
         "experimental.relatedTopicsCsv"
       ) as TrendSearchClient["experimental"]["relatedTopicsCsv"],
-      hotTrendsLegacy: call(
-        "experimental.hotTrendsLegacy"
-      ) as TrendSearchClient["experimental"]["hotTrendsLegacy"],
     },
   };
 };

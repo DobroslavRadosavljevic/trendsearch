@@ -1,4 +1,4 @@
-import { describe, expect, it } from "bun:test";
+import { describe, expect, it } from "@effect/vitest";
 
 import {
   extractBatchexecutePayload,
@@ -23,6 +23,6 @@ describe("parseBatchexecute", () => {
       rpcId: "w4opAf",
     });
 
-    expect(payload).toBeArray();
+    expect(Array.isArray(payload)).toBe(true);
   });
 });

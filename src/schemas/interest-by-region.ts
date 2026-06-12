@@ -1,41 +1,41 @@
-import { z } from "zod";
+import { Schema } from "effect";
 
 import { resolutionSchema } from "./common";
 import { exploreRequestSchema } from "./explore";
 
-export const interestByRegionRequestSchema = exploreRequestSchema.extend({
-  resolution: resolutionSchema.optional(),
+export const interestByRegionRequestSchema = Schema.Struct({
+  ...exploreRequestSchema.fields,
+  resolution: Schema.optional(resolutionSchema),
 });
 
-export const geoMapDataSchema = z
-  .object({
-    geoCode: z.string().optional(),
-    geoName: z.string(),
-    value: z.array(z.number()),
-    formattedValue: z.array(z.string()).optional(),
-    hasData: z.array(z.boolean()).optional(),
-    maxValueIndex: z.number().optional(),
-    coordinates: z
-      .object({
-        lat: z.number(),
-        lng: z.number(),
+export const geoMapDataSchema = Schema.StructWithRest(
+  Schema.Struct({
+    geoCode: Schema.optional(Schema.String),
+    geoName: Schema.String,
+    value: Schema.Array(Schema.Number),
+    formattedValue: Schema.optional(Schema.Array(Schema.String)),
+    hasData: Schema.optional(Schema.Array(Schema.Boolean)),
+    maxValueIndex: Schema.optional(Schema.Number),
+    coordinates: Schema.optional(
+      Schema.Struct({
+        lat: Schema.Number,
+        lng: Schema.Number,
       })
-      .optional(),
-  })
-  .passthrough();
+    ),
+  }),
+  [Schema.Record(Schema.String, Schema.Unknown)]
+);
 
-export const interestByRegionResponseSchema = z
-  .object({
-    default: z.object({
-      geoMapData: z.array(geoMapDataSchema),
+export const interestByRegionResponseSchema = Schema.StructWithRest(
+  Schema.Struct({
+    default: Schema.Struct({
+      geoMapData: Schema.Array(geoMapDataSchema),
     }),
-  })
-  .passthrough();
+  }),
+  [Schema.Record(Schema.String, Schema.Unknown)]
+);
 
-export type InterestByRegionRequest = z.infer<
-  typeof interestByRegionRequestSchema
->;
-export type GeoMapData = z.infer<typeof geoMapDataSchema>;
-export type InterestByRegionResponse = z.infer<
-  typeof interestByRegionResponseSchema
->;
+export type InterestByRegionRequest = typeof interestByRegionRequestSchema.Type;
+export type GeoMapData = typeof geoMapDataSchema.Type;
+export type InterestByRegionResponse =
+  typeof interestByRegionResponseSchema.Type;

@@ -1,10 +1,15 @@
 import { stripGooglePrefix } from "../core/http/strip-prefix";
 import { UnexpectedResponseError } from "../errors";
 
+/** Parsed row from Google's internal `batchexecute` RPC envelope. */
 export interface BatchexecuteFrame {
+  /** RPC method id, for example `i0OFE` or `w4opAf`. */
   rpcId: string;
+  /** Raw JSON string stored in the frame payload column. */
   payloadText: string;
+  /** Parsed payload when possible, otherwise the raw payload text. */
   payload: unknown;
+  /** Original decoded frame row. */
   raw: unknown[];
 }
 
@@ -43,6 +48,7 @@ const parseFrameRow = (row: unknown): BatchexecuteFrame | null => {
   };
 };
 
+/** Parses all valid RPC frames from a batchexecute response body. */
 export const parseBatchexecute = (
   responseText: string
 ): BatchexecuteFrame[] => {
@@ -74,6 +80,7 @@ export const parseBatchexecute = (
   return frames;
 };
 
+/** Extracts a single RPC payload or throws when the expected frame is absent. */
 export const extractBatchexecutePayload = (args: {
   endpoint: string;
   responseText: string;

@@ -16,7 +16,7 @@ import {
 import { buildComparisonItems } from "./utils";
 
 export interface ExploreData {
-  widgets: ExploreWidget[];
+  widgets: readonly ExploreWidget[];
   comparisonItem: { keyword: string; geo?: string; time: string }[];
 }
 
