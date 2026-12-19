@@ -50,13 +50,16 @@ For a beginner-first walkthrough, see `GETTING_STARTED.md`.
    - Node compatibility matrix (20/22/24)
    - changeset-required guard on PRs
 4. PR merges to `main`.
-5. `release.yml` runs `changesets/action`:
-   - if pending changesets exist: opens or updates a release PR
-   - if release commit is on `main`: publishes to npm with provenance only when
-     `NPM_PUBLISH_ENABLED=true`
-6. Release PR merges:
-   - versions and `CHANGELOG.md` updates are applied
-   - package is published automatically
+5. On protected `main`, `release.yml` runs the full checks with read-only access.
+   Manual runs also require protected `main`.
+6. Pending changesets block publishing. The version job requires both
+   `RELEASE_PR_ENABLED=true` and permission for Actions to create PRs.
+   If Actions cannot create PRs, run `bun run version-packages` on a branch and
+   submit the version and changelog changes for review.
+7. With no pending changesets and `NPM_PUBLISH_ENABLED=true`, the read-only job
+   packs an unpublished version. A separate OIDC job publishes that exact tarball
+   without checkout or lifecycle scripts. A final job tags the verified commit
+   and creates the GitHub release after npm succeeds.
 
 ## Versioning Rules
 

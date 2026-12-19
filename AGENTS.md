@@ -60,7 +60,7 @@ This repo uses Changesets.
 
 - Contributors add `.changeset/*.md` for releasable changes.
 - Merging to `main` triggers `release.yml`.
-- Changesets action opens/updates a release PR.
+- Changesets opens a release PR only with `RELEASE_PR_ENABLED=true` and Actions PR creation enabled. Otherwise version on a branch with `bun run version-packages`.
 - Merging the release PR applies version/changelog changes.
 - Publish is guarded by repository variable `NPM_PUBLISH_ENABLED=true`.
 
@@ -70,20 +70,20 @@ Relevant scripts:
 - `bun run release:status`
 - `bun run version-packages`
 - `bun run release`
-- `bun run release:ci` (guarded CI publish path)
+- `bun run release:ci` (guarded local helper, separate from the artifact-based workflow)
 
 ## 6) CI Overview
 
 ### `ci.yml`
 
-- `quality` job on Node 20: full `check:all`
-- `compat` matrix on Node 20/22/24: test + build + package checks
+- `quality` job on Node 24: full `check:all`
+- `compat` matrix tests Node 20/22/24 and uses Node 24 for the Node 20 build
 - `changeset-required` PR guard:
   - package-impacting paths require a `.changeset/*.md`
 
 ### `release.yml`
 
-- Trigger: push to `main` + manual dispatch
+- Trigger: push to `main` + manual dispatch on protected `main`
 - Runs quality gate before release action
 - Uses npm trusted publishing (OIDC) with provenance
 - Publish only when `NPM_PUBLISH_ENABLED=true`
