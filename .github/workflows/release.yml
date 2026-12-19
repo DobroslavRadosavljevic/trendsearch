@@ -42,6 +42,7 @@ jobs:
           set -euo pipefail
           if [[ -n "$(find .changeset -mindepth 1 -maxdepth 1 -name '*.md' ! -name README.md -print -quit)" ]]; then
             echo "mode=version" >> "$GITHUB_OUTPUT"
+            echo 'Pending changesets detected. Version with `bun run version-packages` on a release branch when automatic PRs are disabled.' >> "$GITHUB_STEP_SUMMARY"
           elif [[ "$ENABLED" == true ]]; then
             version="$(node -p "require('./package.json').version")"
             [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]
@@ -64,7 +65,7 @@ jobs:
 
   version:
     needs: verify
-    if: needs.verify.outputs.mode == 'version'
+    if: needs.verify.outputs.mode == 'version' && vars.RELEASE_PR_ENABLED == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:

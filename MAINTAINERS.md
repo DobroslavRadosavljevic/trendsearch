@@ -52,7 +52,8 @@ For a beginner-first walkthrough, see `GETTING_STARTED.md`.
 4. PR merges to `main`.
 5. On protected `main`, `release.yml` runs the full checks with read-only access.
    Manual runs also require protected `main`.
-6. Pending changesets select the version job. Only this job can write PRs.
+6. Pending changesets block publishing. The version job requires both
+   `RELEASE_PR_ENABLED=true` and permission for Actions to create PRs.
    If Actions cannot create PRs, run `bun run version-packages` on a branch and
    submit the version and changelog changes for review.
 7. With no pending changesets and `NPM_PUBLISH_ENABLED=true`, the read-only job

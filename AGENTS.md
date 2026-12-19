@@ -60,7 +60,7 @@ This repo uses Changesets.
 
 - Contributors add `.changeset/*.md` for releasable changes.
 - Merging to `main` triggers `release.yml`.
-- Changesets action opens/updates a release PR.
+- Changesets opens a release PR only with `RELEASE_PR_ENABLED=true` and Actions PR creation enabled. Otherwise version on a branch with `bun run version-packages`.
 - Merging the release PR applies version/changelog changes.
 - Publish is guarded by repository variable `NPM_PUBLISH_ENABLED=true`.
 
